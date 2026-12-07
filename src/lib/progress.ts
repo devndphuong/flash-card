@@ -94,6 +94,22 @@ export function pickNewCards(cards: Flashcard[], store: ProgressStore, count: nu
   return result;
 }
 
+/** A review session for a deck: its due cards first, then up to `newLimit` unseen ones. */
+export function srsQueue(cards: Flashcard[], store: ProgressStore, day: string, newLimit: number): Flashcard[] {
+  return [...dueCards(cards, store, day), ...pickNewCards(cards, store, newLimit)];
+}
+
+/** A card is "hard" once forgotten and not yet answered right three times in a row. */
+export const isHard = (state: SrsState | undefined): boolean => !!state && state.lapses > 0 && state.reps < 3;
+
+/** Ids of hard cards, most forgotten first. */
+export function hardCardIds(store: ProgressStore): string[] {
+  return Object.entries(store.cards)
+    .filter(([, state]) => isHard(state))
+    .sort((a, b) => b[1].lapses - a[1].lapses || a[1].due.localeCompare(b[1].due))
+    .map(([id]) => id);
+}
+
 export interface DeckStats {
   total: number;
   seen: number;

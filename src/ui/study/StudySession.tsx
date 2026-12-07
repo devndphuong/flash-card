@@ -1,5 +1,6 @@
 "use client";
 import React, { useEffect, useReducer, useRef, useState } from "react";
+import { ArrowLeftRight, ChevronLeft, RotateCcw, Shuffle } from "lucide-react";
 import type { Flashcard } from "@/data/flashcard";
 import {
   cardsWithStatus,
@@ -14,7 +15,8 @@ import { type Grade, type SrsState, previewIntervals, today } from "@/lib/srs";
 import { type GradingMode, keyToCommand } from "@/lib/shortcuts";
 import type { VisibleFields } from "@/lib/storage";
 import { speakJapanese, speechText } from "@/lib/speech";
-import { useProgress } from "../common/hooks";
+import { useProgress, useSettings } from "../common/hooks";
+import { Badge, Button, EmptyState, Kbd, Panel, ProgressBar, cx } from "../common/ui";
 import FlashcardFace, { SpeakButton } from "./FlashcardFace";
 
 interface Props {
@@ -32,30 +34,31 @@ interface UndoSnapshot {
   day: string;
 }
 
-const GRADE_BUTTONS: { grade: Grade; label: string; color: string; key: string }[] = [
-  { grade: "again", label: "Quên", color: "bg-red-600", key: "1" },
-  { grade: "hard", label: "Khó", color: "bg-orange-500", key: "2" },
-  { grade: "good", label: "Nhớ", color: "bg-green-600", key: "3" },
-  { grade: "easy", label: "Dễ", color: "bg-blue-600", key: "4" },
+const GRADE_BUTTONS: { grade: Grade; label: string; tone: "bad" | "warn" | "good" | "primary"; key: string }[] = [
+  { grade: "again", label: "Quên", tone: "bad", key: "1" },
+  { grade: "hard", label: "Khó", tone: "warn", key: "2" },
+  { grade: "good", label: "Nhớ", tone: "good", key: "3" },
+  { grade: "easy", label: "Dễ", tone: "primary", key: "4" },
 ];
 
-const formatInterval = (days: number) => (days === 0 ? "hôm nay" : days === 1 ? "1 ngày" : `${days} ngày`);
+const formatInterval = (days: number) =>
+  days === 0 ? "hôm nay" : days < 30 ? `${days} ngày` : days < 365 ? `${Math.round(days / 30)} tháng` : `${Math.round(days / 365)} năm`;
 
-const CardList: React.FC<{ title: string; cards: Flashcard[]; tone: string }> = ({ title, cards, tone }) => (
-  <div className="mt-4 text-left">
-    <h3 className={`font-semibold mb-2 ${tone}`}>
+const CardList: React.FC<{ title: string; cards: Flashcard[]; tone: "good" | "bad" }> = ({ title, cards, tone }) => (
+  <div className="text-left">
+    <h3 className={cx("mb-2 font-semibold", tone === "good" ? "text-good" : "text-bad")}>
       {title} ({cards.length})
     </h3>
     {cards.length === 0 ? (
-      <p className="text-sm text-gray-500">Không có từ nào.</p>
+      <p className="text-sm text-muted">Không có từ nào.</p>
     ) : (
-      <ul className="divide-y border rounded-lg max-h-72 overflow-y-auto">
+      <ul className="max-h-80 divide-y divide-line overflow-y-auto rounded-xl border border-line scrollbar-thin">
         {cards.map((card) => (
           <li key={card.uniqueId} className="flex items-center gap-3 px-3 py-2 text-sm">
-            <span className="font-jp text-lg min-w-16">{card.word}</span>
-            <span className="text-blue-700">{card.reading}</span>
-            <span className="flex-1 text-gray-700">{card.meaning}</span>
-            <SpeakButton card={card} className="!px-2 !py-1 !text-sm" />
+            <span className="min-w-16 font-jp text-lg">{card.word}</span>
+            <span className="text-brand">{card.reading !== card.word ? card.reading : ""}</span>
+            <span className="flex-1 text-muted">{card.meaning}</span>
+            <SpeakButton card={card} className="!size-8 !shadow-none" />
           </li>
         ))}
       </ul>
@@ -68,14 +71,15 @@ const StudySession: React.FC<Props> = ({
   title,
   fields,
   onToggleReading,
-  wordClassName = "text-4xl sm:text-7xl",
+  wordClassName = "text-5xl sm:text-7xl",
   grading = "binary",
   emptyMessage,
 }) => {
   const [state, dispatch] = useReducer(sessionReducer, deck, createSession);
   const [progress, updateProgress] = useProgress();
+  const [settings] = useSettings();
   const [japaneseFirst, setJapaneseFirst] = useState(true);
-  const [showKnownList, setShowKnownList] = useState(true);
+  const [showKnownList, setShowKnownList] = useState(false);
   const [showUnknownList, setShowUnknownList] = useState(true);
 
   const card = currentCard(state);
@@ -101,6 +105,13 @@ const StudySession: React.FC<Props> = ({
     }
     dispatch({ type: "prev" });
   };
+
+  // Read the new card aloud when auto-speak is on.
+  const cardId = card?.uniqueId;
+  useEffect(() => {
+    if (settings.autoSpeak && card) speakJapanese(speechText(card));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardId, settings.autoSpeak]);
 
   // Keyboard shortcuts read the latest render through a ref, so they never act on stale state.
   const commandsRef = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -153,197 +164,147 @@ const StudySession: React.FC<Props> = ({
   }, []);
 
   if (deck.length === 0) {
-    return (
-      <div className="bg-white rounded-xl shadow-1 px-4 py-12 text-black text-center">
-        {emptyMessage ?? <p>Không có thẻ nào để học.</p>}
-      </div>
-    );
+    return <Panel>{emptyMessage ?? <EmptyState icon="🗂️" title="Không có thẻ nào để học." />}</Panel>;
   }
 
   const intervals = card && grading === "srs" ? previewIntervals(progress.cards[card.uniqueId]) : null;
-  const percent = state.order.length === 0 ? 0 : Math.round((state.pos / state.order.length) * 100);
-  const knownCards = cardsWithStatus(state, "known");
-  const unknownCards = cardsWithStatus(state, "unknown");
+  const done = state.order.length === 0 ? 0 : state.pos / state.order.length;
 
-  const summary = (
-    <div className="max-w-[720px] mx-auto p-5 sm:p-6 bg-white rounded-2xl shadow-lg text-center">
-      <h2 className="text-2xl font-bold mb-4">🎉 Hoàn tất lượt học</h2>
-      <div className="grid grid-cols-3 gap-3 mb-6 text-sm sm:text-base">
-        <div className="bg-gray-100 rounded-lg p-3">
-          <p className="text-gray-500">Tổng</p>
-          <p className="font-bold text-lg">{state.deck.length}</p>
+  if (finished) {
+    const known = cardsWithStatus(state, "known");
+    const unknown = cardsWithStatus(state, "unknown");
+    const rate = counts.known + counts.unknown === 0 ? 0 : Math.round((counts.known / (counts.known + counts.unknown)) * 100);
+    return (
+      <Panel className="mx-auto max-w-2xl p-6 sm:p-8 text-center space-y-6">
+        <div>
+          <p className="text-5xl">{rate >= 80 ? "🎉" : rate >= 50 ? "💪" : "📚"}</p>
+          <h2 className="mt-2 text-2xl font-bold">Hoàn tất lượt học</h2>
+          <p className="text-muted text-sm">{title}</p>
         </div>
-        <div className="bg-green-100 rounded-lg p-3">
-          <p className="text-green-600">{grading === "srs" ? "Nhớ" : "Đã thuộc"}</p>
-          <p className="font-bold text-lg">{counts.known}</p>
+        <div className="grid grid-cols-3 gap-3">
+          <div className="rounded-xl bg-surface-2 p-3">
+            <p className="text-xs text-muted">Tổng</p>
+            <p className="text-2xl font-bold">{state.order.length}</p>
+          </div>
+          <div className="rounded-xl bg-good-soft p-3 text-good">
+            <p className="text-xs">{grading === "srs" ? "Nhớ" : "Đã thuộc"}</p>
+            <p className="text-2xl font-bold">{counts.known}</p>
+          </div>
+          <div className="rounded-xl bg-bad-soft p-3 text-bad">
+            <p className="text-xs">{grading === "srs" ? "Quên" : "Chưa thuộc"}</p>
+            <p className="text-2xl font-bold">{counts.unknown}</p>
+          </div>
         </div>
-        <div className="bg-red-100 rounded-lg p-3">
-          <p className="text-red-600">{grading === "srs" ? "Quên" : "Chưa thuộc"}</p>
-          <p className="font-bold text-lg">{counts.unknown}</p>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button tone="bad" onClick={() => dispatch({ type: "relearn", filter: "unknown" })} disabled={counts.unknown === 0}>
+            Học lại từ chưa thuộc ({counts.unknown})
+          </Button>
+          <Button tone="good" onClick={() => dispatch({ type: "relearn", filter: "known" })} disabled={counts.known === 0}>
+            Ôn từ đã thuộc ({counts.known})
+          </Button>
+          <Button tone="primary" onClick={() => dispatch({ type: "relearn", filter: "all" })}>
+            <RotateCcw className="size-4" /> Học lại tất cả
+          </Button>
         </div>
-      </div>
-
-      <div className="flex flex-wrap justify-center gap-2 mb-6">
-        <button
-          onClick={() => dispatch({ type: "relearn", filter: "all" })}
-          className="cursor-pointer px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 text-sm"
-        >
-          🔁 Học lại tất cả ({state.deck.length})
-        </button>
-        <button
-          onClick={() => dispatch({ type: "relearn", filter: "known" })}
-          disabled={counts.known === 0}
-          className="cursor-pointer px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          ✅ Đã thuộc ({counts.known})
-        </button>
-        <button
-          onClick={() => dispatch({ type: "relearn", filter: "unknown" })}
-          disabled={counts.unknown === 0}
-          className="cursor-pointer px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          ❌ Chưa thuộc ({counts.unknown})
-        </button>
-      </div>
-
-      <div className="flex flex-wrap justify-center gap-2 mb-4">
-        <button
-          onClick={() => dispatch({ type: "restart", keepProgress: false })}
-          className="cursor-pointer px-3 py-2 bg-gray-500 text-white rounded-md text-sm"
-        >
-          Reset (Xóa tiến độ)
-        </button>
-        <button
-          onClick={() => dispatch({ type: "restart", keepProgress: true })}
-          className="cursor-pointer px-3 py-2 bg-yellow-500 text-white rounded-md text-sm"
-        >
-          Giữ tiến độ
-        </button>
-        <button
-          onClick={() => dispatch({ type: "shuffle" })}
-          className="cursor-pointer px-3 py-2 bg-purple-500 text-white rounded-md text-sm"
-        >
-          Xáo trộn
-        </button>
-      </div>
-
-      <div className="flex justify-center gap-3 text-sm">
-        <button onClick={() => setShowKnownList((s) => !s)} className="cursor-pointer px-3 py-1 border rounded-md">
-          {showKnownList ? "Ẩn" : "Hiện"} đã thuộc
-        </button>
-        <button onClick={() => setShowUnknownList((s) => !s)} className="cursor-pointer px-3 py-1 border rounded-md">
-          {showUnknownList ? "Ẩn" : "Hiện"} chưa thuộc
-        </button>
-      </div>
-      {showUnknownList && <CardList title="❌ Chưa thuộc" cards={unknownCards} tone="text-red-600" />}
-      {showKnownList && <CardList title="✅ Đã thuộc" cards={knownCards} tone="text-green-600" />}
-    </div>
-  );
+        <div className="flex flex-wrap justify-center gap-2 text-sm">
+          <Button size="sm" tone="ghost" onClick={() => dispatch({ type: "restart", keepProgress: true })}>
+            Giữ tiến độ, học lại từ đầu
+          </Button>
+          <Button size="sm" tone="ghost" onClick={() => dispatch({ type: "shuffle" })}>
+            <Shuffle className="size-4" /> Xáo trộn
+          </Button>
+          <Button size="sm" tone="ghost" onClick={() => setShowUnknownList((s) => !s)}>
+            {showUnknownList ? "Ẩn" : "Hiện"} từ chưa thuộc
+          </Button>
+          <Button size="sm" tone="ghost" onClick={() => setShowKnownList((s) => !s)}>
+            {showKnownList ? "Ẩn" : "Hiện"} từ đã thuộc
+          </Button>
+        </div>
+        {showUnknownList && <CardList title="Chưa thuộc" cards={unknown} tone="bad" />}
+        {showKnownList && <CardList title="Đã thuộc" cards={known} tone="good" />}
+      </Panel>
+    );
+  }
 
   return (
-    <div className="bg-white rounded-xl shadow-1 px-3 sm:px-4 py-6 sm:py-12 text-black">
-      <div className="text-center">
-        <div className="mb-6">
-          <h1 className="text-xl sm:text-2xl font-bold text-black">{title}</h1>
-          <p className="text-xs sm:text-sm text-gray-600 mt-2">
-            Thẻ {Math.min(state.pos + 1, state.order.length)}/{state.order.length} • Đã thuộc: {counts.known} • Chưa
-            thuộc: {counts.unknown}
-          </p>
-          <div
-            className="mx-auto mt-2 h-1.5 w-full max-w-md bg-gray-200 rounded-full overflow-hidden"
-            role="progressbar"
-            aria-valuenow={percent}
-            aria-valuemin={0}
-            aria-valuemax={100}
-          >
-            <div className="h-full bg-green-500 transition-all" style={{ width: `${percent}%` }} />
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 text-sm">
+            <span className="font-semibold">
+              {state.pos + 1}/{state.order.length}
+            </span>
+            <Badge tone="good">✓ {counts.known}</Badge>
+            <Badge tone="bad">✗ {counts.unknown}</Badge>
           </div>
-
-          {!finished && (
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-              <button
-                onClick={() => dispatch({ type: "shuffle" })}
-                className="cursor-pointer px-3 py-2 bg-purple-500 text-white rounded-md text-sm sm:text-base"
-              >
-                Xáo trộn
-              </button>
-              <button
-                onClick={() => setJapaneseFirst((s) => !s)}
-                className="cursor-pointer px-3 py-2 bg-indigo-500 text-white rounded-md text-sm sm:text-base"
-              >
-                Hiển thị: {japaneseFirst ? "🇯🇵 → 🇻🇳" : "🇻🇳 → 🇯🇵"}
-              </button>
-              <button
-                onClick={() => dispatch({ type: "restart", keepProgress: false })}
-                disabled={state.pos === 0}
-                className="cursor-pointer px-3 py-2 bg-red-500 text-white rounded-md text-sm sm:text-base disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Bắt đầu lại
-              </button>
-            </div>
-          )}
+          <ProgressBar value={done} className="mt-2" />
         </div>
+        <div className="flex gap-1">
+          <Button size="sm" tone="ghost" onClick={() => dispatch({ type: "shuffle" })} title="Xáo trộn (R)" aria-label="Xáo trộn">
+            <Shuffle className="size-4" />
+          </Button>
+          <Button
+            size="sm"
+            tone="ghost"
+            onClick={() => setJapaneseFirst((s) => !s)}
+            title="Đổi chiều Nhật ↔ Việt (S)"
+            aria-label={japaneseFirst ? "Đang hỏi Nhật → Việt. Bấm để đổi" : "Đang hỏi Việt → Nhật. Bấm để đổi"}
+          >
+            <ArrowLeftRight className="size-4" />
+            <span className="text-xs">{japaneseFirst ? "日→VI" : "VI→日"}</span>
+          </Button>
+          <Button
+            size="sm"
+            tone="ghost"
+            onClick={() => dispatch({ type: "restart", keepProgress: false })}
+            disabled={state.pos === 0}
+            title="Bắt đầu lại"
+            aria-label="Bắt đầu lại"
+          >
+            <RotateCcw className="size-4" />
+          </Button>
+        </div>
+      </div>
 
-        {card && (
-          <FlashcardFace
-            card={card}
-            flipped={state.flipped}
-            japaneseFirst={japaneseFirst}
-            fields={fields}
-            wordClassName={wordClassName}
-            onFlip={() => dispatch({ type: "flip" })}
-          />
-        )}
+      {card && (
+        <FlashcardFace
+          key={card.uniqueId}
+          card={card}
+          flipped={state.flipped}
+          japaneseFirst={japaneseFirst}
+          fields={fields}
+          wordClassName={wordClassName}
+          onFlip={() => dispatch({ type: "flip" })}
+          onSwipe={(known) => answer(known, known ? "good" : "again")}
+        />
+      )}
 
-        {!finished ? (
-          <div className="flex flex-col items-center gap-3">
-            <div className="flex flex-wrap justify-center gap-2 sm:gap-4">
-              <button
-                onClick={undo}
-                disabled={state.pos === 0}
-                className="cursor-pointer px-4 py-2 bg-gray-500 text-white rounded-md text-sm sm:text-base disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Prev
-              </button>
-              {grading === "srs" && intervals ? (
-                GRADE_BUTTONS.map((b) => (
-                  <button
-                    key={b.grade}
-                    onClick={() => answer(b.grade !== "again", b.grade)}
-                    className={`cursor-pointer px-4 py-2 ${b.color} text-white rounded-md text-sm sm:text-base leading-tight`}
-                  >
-                    {b.label}
-                    <span className="block text-[11px] opacity-90">
-                      {formatInterval(intervals[b.grade])} · phím {b.key}
-                    </span>
-                  </button>
-                ))
-              ) : (
-                <>
-                  <button
-                    onClick={() => answer(false)}
-                    className="cursor-pointer px-4 py-2 bg-red-600 text-white rounded-md text-sm sm:text-base"
-                  >
-                    Chưa thuộc
-                  </button>
-                  <button
-                    onClick={() => answer(true)}
-                    className="cursor-pointer px-4 py-2 bg-green-600 text-white rounded-md text-sm sm:text-base"
-                  >
-                    Đã thuộc
-                  </button>
-                </>
-              )}
-            </div>
-            <p className="hidden sm:block text-xs text-gray-500">
-              Phím tắt: {grading === "srs" ? "1–4 chấm điểm" : "D/6 đã thuộc • A/4 chưa thuộc"} • Space lật thẻ • Q/7
-              quay lại • R/9 xáo trộn • S/5 đổi chiều • F/+ ẩn hiện Hiragana • V phát âm
-            </p>
-          </div>
+      <div className="mx-auto flex max-w-xl items-stretch gap-2">
+        <Button tone="secondary" size="lg" onClick={undo} disabled={state.pos === 0} aria-label="Thẻ trước (Q)" title="Thẻ trước (Q)">
+          <ChevronLeft className="size-5" />
+        </Button>
+        {grading === "srs" && intervals ? (
+          GRADE_BUTTONS.map((b) => (
+            <Button key={b.grade} tone={b.tone} size="lg" className="flex-1 !h-14 flex-col !gap-0 leading-tight" onClick={() => answer(b.grade !== "again", b.grade)}>
+              <span>{b.label}</span>
+              <span className="text-[11px] font-normal opacity-90">{formatInterval(intervals[b.grade])}</span>
+            </Button>
+          ))
         ) : (
-          <div className="mt-4">{summary}</div>
+          <>
+            <Button tone="bad" size="lg" className="flex-1" onClick={() => answer(false)}>
+              Chưa thuộc <Kbd>A</Kbd>
+            </Button>
+            <Button tone="good" size="lg" className="flex-1" onClick={() => answer(true)}>
+              Đã thuộc <Kbd>D</Kbd>
+            </Button>
+          </>
         )}
       </div>
+      <p className="hidden sm:block text-center text-xs text-muted">
+        {grading === "srs" ? "1–4 chấm điểm" : "D/6 đã thuộc · A/4 chưa thuộc"} · Space lật thẻ · Q/7 quay lại · R/9 xáo trộn · S/5 đổi
+        chiều · F/+ ẩn hiện Hiragana · V phát âm
+      </p>
     </div>
   );
 };

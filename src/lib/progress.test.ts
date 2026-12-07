@@ -1,7 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
-  type ProgressStore,
   dueCards,
   emptyProgress,
   exportProgress,
@@ -14,14 +13,7 @@ import {
   streak,
 } from "./progress";
 import { GRADES, addDays, isDue } from "./srs";
-import { dayArb, deckArb, srsStateArb } from "./testing/arbitraries";
-
-const storeArb: fc.Arbitrary<ProgressStore> = fc
-  .record({
-    cards: fc.dictionary(fc.string({ minLength: 1, maxLength: 5 }), srsStateArb, { maxKeys: 10 }),
-    activity: fc.dictionary(dayArb, fc.integer({ min: 1, max: 500 }), { maxKeys: 10 }),
-  })
-  .map(({ cards, activity }) => ({ version: 1 as const, cards: { ...cards }, activity: { ...activity } }));
+import { dayArb, deckArb, srsStateArb, storeArb } from "./testing/arbitraries";
 
 const total = (activity: Record<string, number>) => Object.values(activity).reduce((a, b) => a + b, 0);
 

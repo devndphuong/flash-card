@@ -1,5 +1,5 @@
-import { VocabularyStudy } from "@/ui/study/pages";
+import HomePage from "@/ui/home/HomePage";
 
 export default function Home() {
-  return <VocabularyStudy />;
+  return <HomePage />;
 }

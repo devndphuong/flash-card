@@ -1,7 +1,8 @@
 import type { Flashcard } from "@/data/flashcard";
 import { fisherYatesShuffle } from "@/utils/handle";
+import { toHiragana } from "wanakana";
 
-export type QuizMode = "jp-vi" | "vi-jp" | "typing";
+export type QuizMode = "jp-vi" | "vi-jp" | "typing" | "listen";
 
 export interface QuizQuestion {
   card: Flashcard;
@@ -15,7 +16,7 @@ export const readingOf = (card: Flashcard): string => card.reading.trim() || car
 
 /** Text shown as the answer for a card in a given mode. */
 export const answerText = (card: Flashcard, mode: QuizMode): string =>
-  mode === "jp-vi" ? card.meaning : mode === "vi-jp" ? card.word : readingOf(card);
+  mode === "jp-vi" ? card.meaning : mode === "vi-jp" || mode === "listen" ? card.word : readingOf(card);
 
 const KATAKANA_START = 0x30a1;
 const KATAKANA_END = 0x30f6;
@@ -38,7 +39,11 @@ export function normalizeAnswer(text: string): string {
 export function isTypedAnswerCorrect(card: Flashcard, input: string): boolean {
   const given = normalizeAnswer(input);
   if (given === "") return false;
-  return [readingOf(card), card.romaji].some((expected) => normalizeAnswer(expected) === given);
+  const expected = [readingOf(card), card.romaji].map(normalizeAnswer);
+  if (expected.includes(given)) return true;
+  // Romaji spelled differently from the stored one ("kyou" / "kyō") still counts if it spells the reading.
+  const asKana = normalizeAnswer(toHiragana(input));
+  return asKana !== "" && asKana === expected[0];
 }
 
 /** Removes cards that would make an ambiguous question (same uniqueId twice). */

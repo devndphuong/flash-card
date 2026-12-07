@@ -1,16 +1,25 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Be_Vietnam_Pro, Noto_Sans_JP, Noto_Serif_JP } from "next/font/google";
 import "./globals.css";
-import "../css/app.css";
+import AppShell from "@/ui/shell/AppShell";
+import { THEME_INIT_SCRIPT } from "@/ui/shell/theme";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+const uiFont = Be_Vietnam_Pro({
+  variable: "--font-ui",
+  subsets: ["latin", "vietnamese"],
+  weight: ["400", "500", "600", "700"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+const jpSans = Noto_Sans_JP({
+  variable: "--font-jp-sans",
+  weight: ["400", "500", "700"],
+  preload: false,
+});
+
+const jpSerif = Noto_Serif_JP({
+  variable: "--font-jp-serif",
+  weight: ["400", "600"],
+  preload: false,
 });
 
 export const metadata: Metadata = {
@@ -43,10 +52,11 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://flash-card-jet.vercel.app/"),
 
   icons: {
-   icon: "/logo.ico",
-   shortcut: "/logo.ico",
-   apple: "/logo.ico",
+    icon: "/logo.ico",
+    shortcut: "/logo.ico",
+    apple: "/icon-192.png",
   },
+  appleWebApp: { capable: true, title: "Nihongo", statusBarStyle: "default" },
   openGraph: {
     title: "Nihongo Flashcard",
     description:
@@ -79,7 +89,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0f172a",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f5f6fb" },
+    { media: "(prefers-color-scheme: dark)", color: "#0d0f17" },
+  ],
 };
 
 export default function RootLayout({
@@ -88,11 +101,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
-        {children}
+    <html lang="vi" suppressHydrationWarning>
+      <head>
+        {/* Sets the colour theme before the first paint, so dark mode does not flash. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className={`${uiFont.variable} ${jpSans.variable} ${jpSerif.variable} antialiased`}>
+        <AppShell>{children}</AppShell>
       </body>
     </html>
   );
