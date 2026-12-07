@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Nihongo Flashcard
 
-## Getting Started
+Ứng dụng flashcard học tiếng Nhật (Next.js 16, React 19, Tailwind 4). Toàn bộ tiến độ lưu trong `localStorage` của trình duyệt.
 
-First, run the development server:
+## Chạy dự án
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev      # http://localhost:3000
+npm test         # property-based test (Vitest + fast-check)
+npm run lint
+npm run build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Các trang
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Đường dẫn | Chức năng |
+| --- | --- |
+| `/` | Học từ vựng theo từng bài |
+| `/review` | Học/test nhiều bài cùng lúc |
+| `/alphabet` | Hiragana, Katakana, âm ghép |
+| `/srs` | Ôn tập ngắt quãng: các từ đến hạn hôm nay, hoặc học thêm từ mới |
+| `/quiz` | Kiểm tra: trắc nghiệm Nhật→Việt, Việt→Nhật, hoặc gõ cách đọc |
+| `/stats` | Thống kê tiến độ, chuỗi ngày học, sao lưu/khôi phục tiến độ |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Mỗi thẻ có nút 🔊 phát âm bằng giọng tiếng Nhật của trình duyệt.
 
-## Learn More
+Phím tắt khi học: `D`/`6` đã thuộc, `A`/`4` chưa thuộc, `Space` lật thẻ, `Q`/`7` quay lại,
+`R`/`9` xáo trộn, `S`/`5` đổi chiều Nhật↔Việt, `F`/`+` ẩn/hiện Hiragana, `V` phát âm.
+Ở trang Ôn tập: `1`–`4` = Quên / Khó / Nhớ / Dễ.
 
-To learn more about Next.js, take a look at the following resources:
+## Cấu trúc
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `src/data/` — dữ liệu bài học. Thêm bài mới: khai báo mảng `Flashcard[]` trong `flashcard.ts` và thêm vào `comon.ts`.
+  `src/data/data.test.ts` kiểm tra dữ liệu (id trùng, thiếu nghĩa/cách đọc…).
+- `src/lib/` — logic thuần, không phụ thuộc React, đều có property test:
+  - `studySession.ts` phiên học (đánh dấu, quay lại, xáo trộn, học lại)
+  - `srs.ts`, `progress.ts` lịch ôn tập (SM-2 rút gọn), tiến độ, chuỗi ngày, backup
+  - `quiz.ts` tạo câu hỏi và chấm đáp án gõ
+  - `chapters.ts`, `storage.ts`, `shortcuts.ts`, `speech.ts`
+- `src/ui/study/` — màn hình flashcard dùng chung cho `/`, `/review`, `/alphabet`, `/srs`.
+- `src/ui/{quiz,srs,stats}/`, `src/ui/common/` — các trang mới và thành phần dùng chung.

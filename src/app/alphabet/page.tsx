@@ -1,10 +1,8 @@
-import AlphabetPage from '@/ui/alphabet/Alphabet'
-import React from 'react'
+import type { Metadata } from "next";
+import { AlphabetStudy } from "@/ui/study/pages";
 
-const page = () => {
-  return (
-    <div><AlphabetPage /></div>
-  )
+export const metadata: Metadata = { title: "Bảng chữ cái" };
+
+export default function AlphabetPage() {
+  return <AlphabetStudy />;
 }
-
-export default page
