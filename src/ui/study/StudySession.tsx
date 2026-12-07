@@ -14,6 +14,7 @@ import { recordAnswer, recordStudyAnswer, restoreCard } from "@/lib/progress";
 import { type Grade, type SrsState, previewIntervals, today } from "@/lib/srs";
 import { type GradingMode, keyToCommand } from "@/lib/shortcuts";
 import type { VisibleFields } from "@/lib/storage";
+import { loadExamples } from "@/lib/dataClient";
 import { speakJapanese, speechText } from "@/lib/speech";
 import { useProgress, useSettings } from "../common/hooks";
 import { Badge, Button, EmptyState, Kbd, Panel, ProgressBar, cx } from "../common/ui";
@@ -86,18 +87,32 @@ const StudySession: React.FC<Props> = ({
   const finished = isFinished(state);
   const counts = countStatus(state);
 
+  // The answered card flies off (right = known, left = not yet) before the next one comes in.
+  const [leaving, setLeaving] = useState<"good" | "bad" | null>(null);
+  const leavingRef = useRef(false);
   const answer = (known: boolean, grade?: Grade) => {
-    if (!card) return;
+    if (!card || leavingRef.current) return;
     const id = card.uniqueId;
     const day = today();
     const snapshot: UndoSnapshot = { previous: progress.cards[id], day };
     updateProgress((p) =>
       grading === "srs" ? recordAnswer(p, id, grade ?? (known ? "good" : "again"), day) : recordStudyAnswer(p, id, known, day),
     );
-    dispatch({ type: "mark", known, snapshot });
+    leavingRef.current = true;
+    setLeaving(known ? "good" : "bad");
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setTimeout(
+      () => {
+        leavingRef.current = false;
+        setLeaving(null);
+        dispatch({ type: "mark", known, snapshot });
+      },
+      reduced ? 0 : 260,
+    );
   };
 
   const undo = () => {
+    if (leavingRef.current) return;
     const last = state.history[state.history.length - 1];
     if (state.pos > 0 && last?.snapshot) {
       const { previous, day } = last.snapshot as UndoSnapshot;
@@ -106,12 +121,38 @@ const StudySession: React.FC<Props> = ({
     dispatch({ type: "prev" });
   };
 
-  // Read the new card aloud when auto-speak is on.
+  // Auto-speak (Tuỳ chọn): the word when a card appears or is turned over,
+  // then its example sentences when the back is shown.
   const cardId = card?.uniqueId;
   useEffect(() => {
     if (settings.autoSpeak && card) speakJapanese(speechText(card));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cardId, settings.autoSpeak]);
+  }, [cardId]);
+  const flipped = state.flipped;
+  // Only a flip of the same card counts; moving to the next card also resets "flipped".
+  const lastFlip = useRef({ cardId, flipped });
+  useEffect(() => {
+    const previous = lastFlip.current;
+    lastFlip.current = { cardId, flipped };
+    if (!card || previous.cardId !== cardId || previous.flipped === flipped) return;
+    const backIsJapanese = !japaneseFirst;
+    const showingBack = flipped;
+    if (settings.speakOnFlip && (showingBack || japaneseFirst)) speakJapanese(speechText(card));
+    if (settings.speakExamples && showingBack) {
+      let cancelled = false;
+      loadExamples()
+        .then((all) => {
+          if (cancelled) return;
+          if (!settings.speakOnFlip && !backIsJapanese) window.speechSynthesis?.cancel();
+          for (const [ja] of (all[card.word] ?? []).slice(0, 2)) speakJapanese(ja, true);
+        })
+        .catch(() => {});
+      return () => {
+        cancelled = true;
+      };
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [flipped, cardId]);
 
   // Keyboard shortcuts read the latest render through a ref, so they never act on stale state.
   const commandsRef = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -276,6 +317,7 @@ const StudySession: React.FC<Props> = ({
           wordClassName={wordClassName}
           onFlip={() => dispatch({ type: "flip" })}
           onSwipe={(known) => answer(known, known ? "good" : "again")}
+          leaving={leaving}
         />
       )}
 

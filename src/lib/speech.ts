@@ -3,10 +3,11 @@
 export const canSpeak = (): boolean =>
   typeof window !== "undefined" && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
 
-export function speakJapanese(text: string): void {
+/** Speaks Japanese text, interrupting what is playing unless `queue` is set. */
+export function speakJapanese(text: string, queue = false): void {
   if (!canSpeak() || !text.trim()) return;
   const synth = window.speechSynthesis;
-  synth.cancel();
+  if (!queue) synth.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = "ja-JP";
   utterance.rate = 0.9;

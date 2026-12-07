@@ -35,7 +35,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
       ref={ref}
       type={type}
       className={cx(
-        "inline-flex items-center justify-center rounded-xl font-medium transition cursor-pointer select-none",
+        "inline-flex items-center justify-center rounded-xl font-medium transition cursor-pointer select-none active:scale-[0.96] disabled:active:scale-100",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
         "disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:brightness-100",
         sizes[size],
@@ -90,7 +90,7 @@ export function Segmented<T extends string>({
           disabled={o.disabled}
           onClick={() => onChange(o.value)}
           className={cx(
-            "rounded-lg px-3 py-1.5 text-sm font-medium transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed",
+            "rounded-lg px-3 py-1.5 text-sm font-medium transition cursor-pointer active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed",
             value === o.value ? "bg-surface text-fg shadow-card" : "text-muted hover:text-fg",
           )}
         >
