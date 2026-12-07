@@ -1,13 +1,4 @@
-export interface Flashcard {
-  word: string; // Kanji or kana
-  type: string; // Loại từ (N, V, A...)
-  reading: string; // Hiragana
-  romaji: string;
-  meaning: string; // Nghĩa tiếng Việt
-  id: string; // optional unique id
-  idChapter: number;
-  uniqueId: string;
-}
+import { Flashcard } from "./flashcard";
 
 export const hiraAlphabet: Flashcard[] = [
   {
