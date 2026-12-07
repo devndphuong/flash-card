@@ -1,5 +1,5 @@
-import AppDefault from "@/ui/AppDefault";
+import { VocabularyStudy } from "@/ui/study/pages";
 
 export default function Home() {
-  return <AppDefault />;
+  return <VocabularyStudy />;
 }

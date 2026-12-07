@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import "../css/app.css";
@@ -76,7 +76,9 @@ export const metadata: Metadata = {
     index: true,
     follow: true,
   },
+};
 
+export const viewport: Viewport = {
   themeColor: "#0f172a",
 };
 
@@ -86,7 +88,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="vi">
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >

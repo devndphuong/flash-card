@@ -1,10 +1,8 @@
-import ReviewPage from '@/ui/review/Review'
-import React from 'react'
+import type { Metadata } from "next";
+import { ReviewStudy } from "@/ui/study/pages";
 
-const page = () => {
-  return (
-    <div><ReviewPage /></div>
-  )
+export const metadata: Metadata = { title: "Test tổng hợp" };
+
+export default function ReviewPage() {
+  return <ReviewStudy />;
 }
-
-export default page
