@@ -1,6 +1,7 @@
 // Shared fast-check generators for the property tests.
 import fc from "fast-check";
 import type { Flashcard } from "@/data/flashcard";
+import type { ProgressStore } from "../progress";
 import type { SessionAction } from "../studySession";
 import { MAX_INTERVAL, MIN_EASE, type SrsState, addDays } from "../srs";
 
@@ -59,3 +60,10 @@ export const srsStateArb: fc.Arbitrary<SrsState> = fc
     lastReview: dayArb,
   })
   .map((s) => ({ ...s, due: addDays(s.lastReview, Math.min(s.interval, 3650)) }));
+
+export const storeArb: fc.Arbitrary<ProgressStore> = fc
+  .record({
+    cards: fc.dictionary(fc.string({ minLength: 1, maxLength: 5 }), srsStateArb, { maxKeys: 10 }),
+    activity: fc.dictionary(dayArb, fc.integer({ min: 1, max: 500 }), { maxKeys: 10 }),
+  })
+  .map(({ cards, activity }) => ({ version: 1 as const, cards: { ...cards }, activity: { ...activity } }));
