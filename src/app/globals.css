@@ -115,3 +115,134 @@ body {
 .scrollbar-none::-webkit-scrollbar {
   display: none;
 }
+
+/* ===== Card typeface (Tuỳ chọn → Phông chữ) ===== */
+html {
+  --font-card: var(--font-jp);
+}
+html[data-card-font="gothic"] {
+  --font-card: var(--font-jp-sans), "Hiragino Sans", "Yu Gothic", sans-serif;
+}
+html[data-card-font="kyokasho"] {
+  --font-card: var(--font-kyokasho), "UD Digi Kyokasho N-R", "YuKyokasho", var(--font-jp);
+}
+.font-card {
+  font-family: var(--font-card);
+}
+.font-mincho {
+  font-family: var(--font-jp);
+}
+.font-gothic {
+  font-family: var(--font-jp-sans), sans-serif;
+}
+.font-kyokasho {
+  font-family: var(--font-kyokasho), var(--font-jp);
+}
+
+/* ===== Collapsible sidebar ===== */
+.app-sidebar {
+  transition: width 0.25s ease;
+}
+html[data-sidebar="collapsed"] .app-sidebar {
+  width: 4.75rem;
+}
+html[data-sidebar="collapsed"] .app-sidebar .nav-label {
+  display: none;
+}
+html[data-sidebar="collapsed"] .app-sidebar .nav-item {
+  justify-content: center;
+}
+
+/* ===== Motion ===== */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes slide-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.animate-fade-up {
+  animation: fade-up 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.animate-card-in {
+  animation: card-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.animate-pop {
+  animation: pop 0.3s ease both;
+}
+.animate-slide-in-left {
+  animation: slide-in-left 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.animate-fade-in {
+  animation: fade-in 0.2s ease both;
+}
+.card-leave-good {
+  transform: translateX(130%) rotate(14deg) !important;
+  opacity: 0;
+  transition: transform 0.28s ease-in, opacity 0.28s ease-in !important;
+}
+.card-leave-bad {
+  transform: translateX(-130%) rotate(-14deg) !important;
+  opacity: 0;
+  transition: transform 0.28s ease-in, opacity 0.28s ease-in !important;
+}
+.press {
+  transition: transform 0.12s ease;
+}
+.press:active {
+  transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-card-in,
+  .animate-pop,
+  .animate-slide-in-left,
+  .animate-fade-in {
+    animation: none;
+  }
+  .card-leave-good,
+  .card-leave-bad {
+    transition: none !important;
+  }
+}

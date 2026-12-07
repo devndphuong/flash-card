@@ -6,7 +6,7 @@ import { recordStudyAnswer } from "@/lib/progress";
 import { type QuizMode, type QuizQuestion, buildQuiz, isTypedAnswerCorrect, readingOf, scoreQuiz } from "@/lib/quiz";
 import { speakJapanese, speechText } from "@/lib/speech";
 import { today } from "@/lib/srs";
-import { useProgress } from "../common/hooks";
+import { useProgress, useSettings } from "../common/hooks";
 import { Button, EmptyState, Panel, ProgressBar, ProgressRing, cx } from "../common/ui";
 import { SpeakButton } from "../study/FlashcardFace";
 
@@ -125,9 +125,11 @@ const QuestionView: React.FC<QuestionProps> = ({ question, number, total, mode, 
   const { card } = question;
   const say = () => speakJapanese(speechText(card));
 
-  // Listening questions play the word as soon as they appear.
+  const [settings] = useSettings();
+  // Listening questions play the word as soon as they appear; with auto-speak on, so do
+  // questions that show the Japanese word (never the Việt → Nhật ones, that would give the answer away).
   useEffect(() => {
-    if (mode === "listen") say();
+    if (mode === "listen" || (settings.autoSpeak && mode !== "vi-jp")) say();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -136,7 +138,7 @@ const QuestionView: React.FC<QuestionProps> = ({ question, number, total, mode, 
     const result = { given, correct };
     setAnswer(result);
     onAnswered(result);
-    if (mode !== "listen") say();
+    if (mode !== "listen" && !(settings.autoSpeak && mode !== "vi-jp")) say();
     setTimeout(() => nextRef.current?.focus(), 0);
   };
 
@@ -158,7 +160,7 @@ const QuestionView: React.FC<QuestionProps> = ({ question, number, total, mode, 
   });
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
+    <div className="mx-auto max-w-2xl space-y-5 animate-card-in">
       <div>
         <div className="flex justify-between text-sm text-muted">
           <span>
@@ -185,7 +187,7 @@ const QuestionView: React.FC<QuestionProps> = ({ question, number, total, mode, 
         ) : (
           <>
             {mode !== "vi-jp" && <SpeakButton card={card} className="absolute right-3 top-3" />}
-            <p className={mode === "vi-jp" ? "text-2xl font-semibold sm:text-4xl" : "font-jp text-5xl sm:text-7xl"}>
+            <p className={mode === "vi-jp" ? "text-2xl font-semibold sm:text-4xl" : "font-card text-5xl sm:text-7xl"}>
               {mode === "vi-jp" ? card.meaning : card.word}
             </p>
             {mode === "typing" && <p className="mt-3 text-muted">{card.meaning}</p>}
@@ -234,7 +236,7 @@ const QuestionView: React.FC<QuestionProps> = ({ question, number, total, mode, 
                 className={cx(
                   "flex min-h-14 items-center gap-3 rounded-xl border-2 bg-surface p-3 text-left transition cursor-pointer disabled:cursor-default",
                   !answer && "border-line hover:-translate-y-0.5 hover:border-brand hover:shadow-card",
-                  answer && isRight && "border-good bg-good-soft",
+                  answer && isRight && "border-good bg-good-soft animate-pop",
                   answer && !isRight && chosen && "border-bad bg-bad-soft",
                   answer && !isRight && !chosen && "border-line opacity-50",
                   mode !== "jp-vi" && "font-jp text-xl",
@@ -251,7 +253,7 @@ const QuestionView: React.FC<QuestionProps> = ({ question, number, total, mode, 
       )}
 
       {answer && (
-        <Panel className={cx("flex flex-wrap items-center gap-3 p-4", answer.correct ? "border-good" : "border-bad")}>
+        <Panel className={cx("flex flex-wrap items-center gap-3 p-4 animate-fade-up", answer.correct ? "border-good" : "border-bad")}>
           <div className="min-w-0 flex-1">
             <p className={cx("font-semibold", answer.correct ? "text-good" : "text-bad")}>{answer.correct ? "✓ Chính xác!" : "✗ Chưa đúng"}</p>
             <p className="text-sm">

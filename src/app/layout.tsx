@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Be_Vietnam_Pro, Noto_Sans_JP, Noto_Serif_JP } from "next/font/google";
+import { Be_Vietnam_Pro, Klee_One, Noto_Sans_JP, Noto_Serif_JP } from "next/font/google";
 import "./globals.css";
 import AppShell from "@/ui/shell/AppShell";
 import { THEME_INIT_SCRIPT } from "@/ui/shell/theme";
@@ -19,6 +19,14 @@ const jpSans = Noto_Sans_JP({
 const jpSerif = Noto_Serif_JP({
   variable: "--font-jp-serif",
   weight: ["400", "600"],
+  preload: false,
+});
+
+// Handwritten textbook style (教科書体) for kanji on cards.
+const kyokasho = Klee_One({
+  variable: "--font-kyokasho",
+  weight: ["400", "600"],
+  subsets: ["latin"],
   preload: false,
 });
 
@@ -101,12 +109,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi" suppressHydrationWarning>
+    <html
+      lang="vi"
+      suppressHydrationWarning
+      // Font variables live on <html> so the CSS variables built from them in :root resolve.
+      className={`${uiFont.variable} ${jpSans.variable} ${jpSerif.variable} ${kyokasho.variable}`}
+    >
       <head>
         {/* Sets the colour theme before the first paint, so dark mode does not flash. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className={`${uiFont.variable} ${jpSans.variable} ${jpSerif.variable} antialiased`}>
+      <body className="antialiased">
         <AppShell>{children}</AppShell>
       </body>
     </html>

@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import React, { useEffect } from "react";
-import { BarChart3, BookOpenText, House, Layers, Moon, Search, Shapes, Sun, SunMoon } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { BarChart3, BookOpenText, House, Layers, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Shapes, Sun, SunMoon, X } from "lucide-react";
 import type { ThemeChoice } from "@/lib/settings";
 import { useHydrated, useSettings } from "../common/hooks";
 import { applyTheme } from "./theme";
@@ -54,8 +54,52 @@ function useServiceWorker() {
 
 const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const pathname = usePathname();
-  const [settings] = useSettings();
+  const [settings, setSettings] = useSettings();
   useServiceWorker();
+
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [lastPath, setLastPath] = useState(pathname);
+  if (lastPath !== pathname) {
+    // Close the mobile menu after navigating.
+    setLastPath(pathname);
+    setDrawerOpen(false);
+  }
+  const collapsed = settings.sidebarCollapsed;
+  const toggleSidebar = () => setSettings((s) => ({ ...s, sidebarCollapsed: !s.sidebarCollapsed }));
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.cardFont = settings.cardFont;
+    if (settings.sidebarCollapsed) root.dataset.sidebar = "collapsed";
+    else delete root.dataset.sidebar;
+  }, [settings.cardFont, settings.sidebarCollapsed]);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setDrawerOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawerOpen]);
+
+  const navLinks = (onNavigate?: () => void) =>
+    NAV.map(({ href, label, icon: Icon }) => {
+      const active = isActive(pathname, href);
+      return (
+        <Link
+          key={href}
+          href={href}
+          onClick={onNavigate}
+          title={label}
+          aria-current={active ? "page" : undefined}
+          className={`nav-item flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors active:scale-[0.97] ${
+            active ? "bg-brand-soft text-brand" : "text-muted hover:bg-surface-2 hover:text-fg"
+          }`}
+        >
+          <Icon className="size-5 shrink-0" />
+          <span className="nav-label truncate">{label}</span>
+        </Link>
+      );
+    });
 
   useEffect(() => {
     applyTheme(settings.theme);
@@ -68,50 +112,87 @@ const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
   return (
     <div className="min-h-dvh md:flex">
-      {/* Sidebar (tablet / desktop) */}
-      <aside className="hidden md:flex md:w-60 lg:w-64 shrink-0 flex-col gap-1 border-r border-line bg-surface px-3 py-5 sticky top-0 h-dvh">
-        <Link href="/" className="flex items-center gap-2 px-3 pb-5">
-          <span className="grid size-9 place-items-center rounded-xl bg-brand text-white font-jp text-lg">日</span>
-          <span className="font-semibold leading-tight">
-            Nihongo
-            <span className="block text-xs font-normal text-muted">Flashcard</span>
-          </span>
-        </Link>
+      {/* Sidebar (tablet / desktop), collapsible to icons */}
+      <aside className="app-sidebar hidden md:flex md:w-60 lg:w-64 shrink-0 flex-col gap-1 overflow-hidden border-r border-line bg-surface px-3 py-5 sticky top-0 h-dvh">
+        <div className="nav-item flex items-center gap-2 px-1 pb-5">
+          <Link href="/" className="flex min-w-0 items-center gap-2 px-2" title="Trang chủ">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand text-white font-jp text-lg">日</span>
+            <span className="nav-label font-semibold leading-tight">
+              Nihongo
+              <span className="block text-xs font-normal text-muted">Flashcard</span>
+            </span>
+          </Link>
+        </div>
         <nav aria-label="Điều hướng chính" className="flex flex-col gap-1">
-          {NAV.map(({ href, label, icon: Icon }) => {
-            const active = isActive(pathname, href);
-            return (
-              <Link
-                key={href}
-                href={href}
-                aria-current={active ? "page" : undefined}
-                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
-                  active ? "bg-brand-soft text-brand" : "text-muted hover:bg-surface-2 hover:text-fg"
-                }`}
-              >
-                <Icon className="size-5" />
-                {label}
-              </Link>
-            );
-          })}
+          {navLinks()}
         </nav>
-        <div className="mt-auto flex items-center justify-between px-3 text-xs text-muted">
-          <span>Học mỗi ngày một ít</span>
-          <ThemeSwitcher />
+        <div className="mt-auto flex flex-col gap-1">
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-label={collapsed ? "Mở rộng menu" : "Thu gọn menu"}
+            title={collapsed ? "Mở rộng menu" : "Thu gọn menu"}
+            aria-expanded={!collapsed}
+            className="nav-item flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted hover:bg-surface-2 hover:text-fg cursor-pointer active:scale-[0.97]"
+          >
+            {collapsed ? <PanelLeftOpen className="size-5 shrink-0" /> : <PanelLeftClose className="size-5 shrink-0" />}
+            <span className="nav-label">Thu gọn menu</span>
+          </button>
+          <div className="nav-item flex items-center justify-between px-3 text-xs text-muted">
+            <span className="nav-label">Học mỗi ngày một ít</span>
+            <ThemeSwitcher />
+          </div>
         </div>
       </aside>
+
+      {/* Drawer menu (mobile) */}
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+          <div className="absolute inset-0 bg-black/40 animate-fade-in" onClick={() => setDrawerOpen(false)} />
+          <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col gap-1 bg-surface px-3 py-4 shadow-card animate-slide-in-left">
+            <div className="flex items-center justify-between px-2 pb-4">
+              <span className="flex items-center gap-2 font-semibold">
+                <span className="grid size-8 place-items-center rounded-lg bg-brand text-white font-jp">日</span>
+                Nihongo
+              </span>
+              <button type="button" onClick={() => setDrawerOpen(false)} aria-label="Đóng menu" className="rounded-lg p-2 text-muted hover:bg-surface-2 cursor-pointer">
+                <X className="size-5" />
+              </button>
+            </div>
+            <nav aria-label="Điều hướng chính" className="flex flex-col gap-1">
+              {navLinks(() => setDrawerOpen(false))}
+            </nav>
+          </div>
+        </div>
+      )}
 
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Top bar (mobile) */}
         <header className="md:hidden sticky top-0 z-30 flex items-center justify-between border-b border-line bg-surface/90 backdrop-blur px-4 h-14">
-          <Link href="/" className="flex items-center gap-2 font-semibold">
-            <span className="grid size-8 place-items-center rounded-lg bg-brand text-white font-jp">日</span>
-            Nihongo
-          </Link>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Mở menu"
+              aria-expanded={drawerOpen}
+              className="-ml-2 rounded-lg p-2 text-muted hover:bg-surface-2 hover:text-fg cursor-pointer active:scale-95"
+            >
+              <Menu className="size-5" />
+            </button>
+            <Link href="/" className="flex items-center gap-2 font-semibold">
+              <span className="grid size-8 place-items-center rounded-lg bg-brand text-white font-jp">日</span>
+              Nihongo
+            </Link>
+          </div>
           <ThemeSwitcher />
         </header>
 
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 pb-28 md:pb-10">{children}</main>
+        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 pb-28 md:pb-10">
+          {/* Re-keyed on navigation so every page fades in. */}
+          <div key={pathname} className="animate-fade-up">
+            {children}
+          </div>
+        </main>
       </div>
 
       {/* Bottom tab bar (mobile) */}

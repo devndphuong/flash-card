@@ -40,7 +40,12 @@ interface Props {
   onFlip: () => void;
   /** Swipe right = known, left = not yet. */
   onSwipe?: (known: boolean) => void;
+  /** Set while the card flies off after an answer. */
+  leaving?: "good" | "bad" | null;
 }
+
+/** Buttons and links inside the card keep their own clicks instead of flipping it. */
+const isControl = (target: EventTarget | null) => target instanceof Element && !!target.closest("button, a, input, [data-no-flip]");
 
 const SWIPE_THRESHOLD = 110;
 
@@ -48,7 +53,7 @@ const JapaneseSide: React.FC<{ card: Flashcard; fields: VisibleFields; wordClass
   <div className="flex flex-col items-center gap-2 text-center">
     {fields.type && card.type && <span className="rounded-full bg-surface-2 px-3 py-0.5 text-xs font-medium text-muted">{card.type}</span>}
     {fields.word && (
-      <div className={cx(wordClassName, "font-jp font-semibold leading-tight break-all")} lang="ja">
+      <div className={cx(wordClassName, "font-card font-semibold leading-tight break-all")} lang="ja">
         {card.word}
       </div>
     )}
@@ -72,7 +77,7 @@ const KanjiChips: React.FC<{ word: string }> = ({ word }) => {
           href={`/kanji?k=${encodeURIComponent(ch)}`}
           onClick={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
-          className="rounded-lg border border-line bg-surface px-2 py-0.5 font-jp text-lg hover:border-brand hover:text-brand"
+          className="rounded-lg border border-line bg-surface px-2 py-0.5 font-card text-xl hover:border-brand hover:text-brand"
           title={`Xem kanji ${ch}`}
         >
           {ch}
@@ -82,7 +87,7 @@ const KanjiChips: React.FC<{ word: string }> = ({ word }) => {
   );
 };
 
-const FlashcardFace: React.FC<Props> = ({ card, flipped, japaneseFirst, fields, wordClassName, onFlip, onSwipe }) => {
+const FlashcardFace: React.FC<Props> = ({ card, flipped, japaneseFirst, fields, wordClassName, onFlip, onSwipe, leaving }) => {
   const [drag, setDrag] = useState(0);
   const start = useRef<{ x: number; y: number; moved: boolean } | null>(null);
 
@@ -119,18 +124,19 @@ const FlashcardFace: React.FC<Props> = ({ card, flipped, japaneseFirst, fields, 
   const swipeHint = drag > 40 ? "good" : drag < -40 ? "bad" : null;
 
   return (
-    <div className="flip-scene mx-auto w-full max-w-xl select-none">
+    <div className="flip-scene mx-auto w-full max-w-xl select-none animate-card-in">
       <div
         role="button"
         tabIndex={0}
         aria-label={flipped ? "Mặt sau của thẻ. Bấm để lật lại" : "Mặt trước của thẻ. Bấm để lật"}
         onKeyDown={(e) => {
-          if (e.key === "Enter") {
+          if (e.key === "Enter" && e.target === e.currentTarget) {
             e.preventDefault();
             onFlip();
           }
         }}
         onPointerDown={(e) => {
+          if (isControl(e.target)) return;
           start.current = { x: e.clientX, y: e.clientY, moved: false };
           (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
         }}
@@ -152,7 +158,11 @@ const FlashcardFace: React.FC<Props> = ({ card, flipped, japaneseFirst, fields, 
           start.current = null;
           setDrag(0);
         }}
-        className="relative h-[22rem] sm:h-[26rem] cursor-pointer touch-pan-y outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-3xl"
+        className={cx(
+          "relative h-[22rem] sm:h-[26rem] cursor-pointer touch-pan-y outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-3xl",
+          leaving === "good" && "card-leave-good",
+          leaving === "bad" && "card-leave-bad",
+        )}
         style={{
           transform: drag ? `translateX(${drag}px) rotate(${drag / 25}deg)` : undefined,
           transition: drag ? "none" : "transform 0.25s ease",
@@ -179,14 +189,14 @@ const FlashcardFace: React.FC<Props> = ({ card, flipped, japaneseFirst, fields, 
             );
           })}
         </div>
-        {swipeHint && (
+        {(swipeHint || leaving) && (
           <div
             className={cx(
               "pointer-events-none absolute top-6 rounded-xl border-2 px-3 py-1 text-lg font-bold",
-              swipeHint === "good" ? "left-6 border-good text-good -rotate-12" : "right-6 border-bad text-bad rotate-12",
+              (leaving ?? swipeHint) === "good" ? "left-6 border-good text-good -rotate-12" : "right-6 border-bad text-bad rotate-12",
             )}
           >
-            {swipeHint === "good" ? "ĐÃ THUỘC" : "CHƯA THUỘC"}
+            {(leaving ?? swipeHint) === "good" ? "ĐÃ THUỘC" : "CHƯA THUỘC"}
           </div>
         )}
       </div>

@@ -12,15 +12,17 @@ import {
   PenLine,
   Settings2,
   SlidersHorizontal,
+  Volume2,
 } from "lucide-react";
 import { allAlphabetFlashCards, allDataFlashCards } from "@/data/comon";
 import { toggleChapterId } from "@/lib/chapters";
 import { type DeckRef, JLPT_LEVELS, decodeDeck, deckTitle, encodeDeck } from "@/lib/decks";
 import { deckStats, hardCardIds, srsQueue } from "@/lib/progress";
 import type { QuizMode } from "@/lib/quiz";
+import { CARD_FONTS, type CardFont, type Settings } from "@/lib/settings";
 import { today } from "@/lib/srs";
 import { type VisibleFields, VISIBLE_FIELD_KEYS, isRecord, readJSON, readVisibleFields, writeJSON } from "@/lib/storage";
-import { progressStore, useHydrated, useProgress } from "../common/hooks";
+import { progressStore, useHydrated, useProgress, useSettings } from "../common/hooks";
 import { Badge, Button, EmptyState, Panel, Segmented, Spinner, cx } from "../common/ui";
 import StudySession from "../study/StudySession";
 import QuizRunner from "./QuizRunner";
@@ -51,6 +53,12 @@ const DECK_TABS: { value: DeckTab; label: string }[] = [
 ];
 
 const tabOf = (deck: DeckRef): DeckTab => (deck.kind === "due" || deck.kind === "hard" ? "review" : deck.kind);
+
+const SPEAK_OPTIONS: { key: keyof Pick<Settings, "autoSpeak" | "speakOnFlip" | "speakExamples">; label: string }[] = [
+  { key: "autoSpeak", label: "Khi hiện thẻ / câu hỏi mới" },
+  { key: "speakOnFlip", label: "Khi lật thẻ" },
+  { key: "speakExamples", label: "Đọc câu ví dụ ở mặt sau" },
+];
 
 const FIELD_LABELS: Record<keyof VisibleFields, string> = { word: "Chữ", reading: "Cách đọc", romaji: "Romaji", type: "Loại từ" };
 const DEFAULT_FIELDS: VisibleFields = { word: true, reading: true, romaji: false, type: true };
@@ -98,7 +106,7 @@ const Choice: React.FC<{
     onClick={onClick}
     aria-pressed={active}
     className={cx(
-      "group relative flex w-full items-center gap-3 overflow-hidden rounded-xl border px-3 py-2.5 text-left transition cursor-pointer",
+      "group relative flex w-full items-center gap-3 overflow-hidden rounded-xl border px-3 py-2.5 text-left transition cursor-pointer active:scale-[0.98]",
       active ? "border-brand bg-brand-soft" : "border-line bg-surface hover:border-brand/60",
     )}
   >
@@ -226,6 +234,7 @@ const FlashcardHubContent: React.FC = () => {
     };
   });
   const [fields, setFields] = useState<VisibleFields>(() => readVisibleFields(DEFAULT_FIELDS));
+  const [settings, setSettings] = useSettings();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [version, setVersion] = useState(0);
@@ -304,7 +313,7 @@ const FlashcardHubContent: React.FC = () => {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
-      <aside className={cx("lg:block", pickerOpen ? "block" : "hidden")}>
+      <aside className={cx("lg:block", pickerOpen ? "block animate-fade-up lg:animate-none" : "hidden")}>
         <Panel className="space-y-3 p-3 lg:sticky lg:top-6">
           <p className="px-1 text-xs font-semibold uppercase tracking-wide text-muted">Bộ thẻ</p>
           <DeckPicker
@@ -323,7 +332,9 @@ const FlashcardHubContent: React.FC = () => {
         <div className="flex flex-wrap items-center gap-3">
           <div className="w-full min-w-0 sm:w-auto sm:flex-1">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted">Flashcard</p>
-            <h1 className="truncate text-2xl font-bold sm:text-3xl">{title}</h1>
+            <h1 key={title} className="truncate text-2xl font-bold sm:text-3xl animate-fade-up">
+              {title}
+            </h1>
             <p className="text-sm text-muted">
               {cards ? `${cards.length} thẻ` : "…"} · {mode.hint}
             </p>
@@ -350,7 +361,7 @@ const FlashcardHubContent: React.FC = () => {
                   title={m.hint}
                   onClick={() => update({ mode: m.value })}
                   className={cx(
-                    "inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-medium transition cursor-pointer",
+                    "inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-medium transition cursor-pointer active:scale-95",
                     active ? "border-brand bg-brand text-white shadow-card" : "border-line bg-surface text-muted hover:text-fg",
                   )}
                 >
@@ -363,7 +374,7 @@ const FlashcardHubContent: React.FC = () => {
         </div>
 
         {optionsOpen && (
-          <Panel className="grid gap-4 p-4 sm:grid-cols-2">
+          <Panel className="grid gap-4 p-4 sm:grid-cols-2 animate-fade-up">
             <div>
               <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
                 <Settings2 className="size-4" /> Mặt thẻ hiển thị
@@ -381,6 +392,36 @@ const FlashcardHubContent: React.FC = () => {
                     )}
                   >
                     {FIELD_LABELS[key]}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="mb-2 text-sm font-semibold">Phông chữ Kanji trên thẻ</p>
+              <Segmented<CardFont>
+                label="Phông chữ Kanji trên thẻ"
+                value={settings.cardFont}
+                options={CARD_FONTS.map((f) => ({ value: f.value, label: <span className={`font-${f.value}`}>{f.label} 漢字</span> }))}
+                onChange={(cardFont) => setSettings((s) => ({ ...s, cardFont }))}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
+                <Volume2 className="size-4" /> Tự phát âm
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {SPEAK_OPTIONS.map((o) => (
+                  <button
+                    key={o.key}
+                    type="button"
+                    aria-pressed={settings[o.key]}
+                    onClick={() => setSettings((s) => ({ ...s, [o.key]: !s[o.key] }))}
+                    className={cx(
+                      "rounded-lg border px-3 py-1 text-sm cursor-pointer active:scale-95 transition",
+                      settings[o.key] ? "border-brand bg-brand-soft text-brand" : "border-line text-muted",
+                    )}
+                  >
+                    {o.label}
                   </button>
                 ))}
               </div>
@@ -431,7 +472,9 @@ const FlashcardHubContent: React.FC = () => {
           </div>
         )}
 
-        {body}
+        <div key={`${prefs.deck}|${prefs.mode}`} className="animate-fade-up">
+          {body}
+        </div>
       </section>
     </div>
   );

@@ -1,5 +1,5 @@
 import { hiraAlphabet, kataAlphabet, yoonFlashcards } from "./alphabet";
-import { initialBai1, initialBai10, initialBai11, initialBai12, initialBai13, initialBai14, initialBai15, initialBai16, initialBai17, initialBai18, initialBai19, initialBai2, initialBai20, initialBai21, initialBai22, initialBai23, initialBai24, initialBai25, initialBai3, initialBai4, initialBai5, initialBai6, initialBai7, initialBai8, initialBai9, initialChepPhat111213, initialChepPhatBaiExp } from "./flashcard";
+import { initialBai1, initialBai10, initialBai11, initialBai12, initialBai13, initialBai14, initialBai15, initialBai16, initialBai17, initialBai18, initialBai19, initialBai2, initialBai20, initialBai21, initialBai22, initialBai23, initialBai24, initialBai25, initialBai3, initialBai4, initialBai5, initialBai6, initialBai7, initialBai8, initialBai9 } from "./flashcard";
 
 const dataFlashCards = [
     { id: 1, chapTer: "Bài 1", dataFlashCard: initialBai1 },
@@ -27,8 +27,6 @@ const dataFlashCards = [
     { id: 23, chapTer: "Bài 23", dataFlashCard: initialBai23 },
     { id: 24, chapTer: "Bài 24", dataFlashCard: initialBai24 },
     { id: 25, chapTer: "Bài 25", dataFlashCard: initialBai25 },
-    { id: 26, chapTer: "Chưa thuộc B1-> B10", dataFlashCard: initialChepPhatBaiExp },
-    { id: 27, chapTer: "Chưa thuộc B11-> B13", dataFlashCard: initialChepPhat111213 },
 ];
 
 export const allDataFlashCards = dataFlashCards.map((chapter) => ({
