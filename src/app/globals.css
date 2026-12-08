@@ -66,6 +66,11 @@
 html {
   color-scheme: light;
 }
+/* A card flying off screen must never widen the page (on phones that zooms / shifts the view). */
+html,
+body {
+  overflow-x: clip;
+}
 html[data-theme="dark"] {
   color-scheme: dark;
 }
@@ -245,4 +250,84 @@ html[data-sidebar="collapsed"] .app-sidebar .nav-item {
   .card-leave-bad {
     transition: none !important;
   }
+}
+
+/* ===== Grammar postcards ===== */
+.postcard {
+  --paper: #fffaf0;
+  --paper-ink: #2b2118;
+  --paper-line: #e9dcc4;
+  --airmail-red: #d9480f;
+  --airmail-blue: #1c4e9c;
+  position: relative;
+  border-radius: 1.25rem;
+  padding: 7px;
+  color: var(--paper-ink);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--airmail-red) 0 14px,
+    var(--paper) 14px 22px,
+    var(--airmail-blue) 22px 36px,
+    var(--paper) 36px 44px
+  );
+  box-shadow: 0 18px 40px -18px rgb(60 40 10 / 0.45), 0 2px 6px rgb(60 40 10 / 0.12);
+}
+[data-theme="dark"] .postcard {
+  --paper: #231f1a;
+  --paper-ink: #f4ece0;
+  --paper-line: #3d352b;
+  --airmail-red: #b8461a;
+  --airmail-blue: #3a64b0;
+  box-shadow: 0 18px 40px -18px rgb(0 0 0 / 0.8);
+}
+.postcard-paper {
+  border-radius: 0.9rem;
+  background-color: var(--paper);
+  background-image: radial-gradient(rgb(120 90 40 / 0.06) 1px, transparent 1px);
+  background-size: 6px 6px;
+}
+.postcard-divider {
+  border-color: var(--paper-line);
+}
+.postcard-muted {
+  color: color-mix(in srgb, var(--paper-ink) 60%, transparent);
+}
+.postcard-mark {
+  background: linear-gradient(transparent 58%, color-mix(in srgb, var(--airmail-red) 28%, transparent) 58%);
+  border-radius: 2px;
+}
+/* A stamp with perforated edges. */
+.postcard-stamp {
+  --stamp-bg: var(--airmail-red);
+  padding: 5px;
+  background: radial-gradient(circle at 5px 5px, transparent 3px, var(--stamp-bg) 3.5px) -5px -5px / 10px 10px;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.2));
+}
+.postcard-postmark {
+  border: 2px solid color-mix(in srgb, var(--airmail-red) 80%, transparent);
+  color: color-mix(in srgb, var(--airmail-red) 90%, transparent);
+  border-radius: 9999px;
+  transform: rotate(-14deg);
+  mix-blend-mode: multiply;
+}
+[data-theme="dark"] .postcard-postmark {
+  mix-blend-mode: normal;
+}
+.postcard-line-active {
+  background: color-mix(in srgb, var(--airmail-blue) 12%, transparent);
+}
+.postcard-hidden-text {
+  filter: blur(6px);
+  user-select: none;
+}
+@keyframes stamp-in {
+  0% { opacity: 0; transform: scale(2.2) rotate(-30deg); }
+  60% { opacity: 1; transform: scale(0.92) rotate(-12deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-14deg); }
+}
+.animate-stamp {
+  animation: stamp-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-stamp { animation: none; }
 }

@@ -55,7 +55,7 @@ describe("settings", () => {
   });
 
   it("keep valid values untouched", () => {
-    const custom = { dailyGoal: 50, theme: "dark", autoSpeak: true, speakOnFlip: true, speakExamples: true, cardFont: "kyokasho", sidebarCollapsed: true };
+    const custom = { dailyGoal: 50, theme: "dark", autoSpeak: true, speakOnFlip: true, speakExamples: true, showExampleMeaning: true, cardFont: "kyokasho", sidebarCollapsed: true };
     expect(normalizeSettings(custom)).toEqual(custom);
     // Settings saved before the new options existed keep their values and get defaults for the rest.
     expect(normalizeSettings({ dailyGoal: 30, theme: "light", autoSpeak: true })).toEqual({ ...DEFAULT_SETTINGS, dailyGoal: 30, theme: "light", autoSpeak: true });

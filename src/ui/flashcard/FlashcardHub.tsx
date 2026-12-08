@@ -328,22 +328,30 @@ const FlashcardHubContent: React.FC = () => {
         </Panel>
       </aside>
 
-      <section className="min-w-0 space-y-5">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="w-full min-w-0 sm:w-auto sm:flex-1">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted">Flashcard</p>
-            <h1 key={title} className="truncate text-2xl font-bold sm:text-3xl animate-fade-up">
+      <section className="min-w-0 space-y-3 sm:space-y-5">
+        {/* Compact on phones so the card and its buttons fit on one screen. */}
+        <div className="flex items-center gap-2 sm:gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="hidden text-xs font-semibold uppercase tracking-wide text-muted sm:block">Flashcard</p>
+            <h1 key={title} className="truncate text-xl font-bold sm:text-3xl animate-fade-up">
               {title}
             </h1>
-            <p className="text-sm text-muted">
-              {cards ? `${cards.length} thẻ` : "…"} · {mode.hint}
+            <p className="truncate text-xs text-muted sm:text-sm">
+              {cards ? `${cards.length} thẻ` : "…"}
+              <span className="hidden sm:inline"> · {mode.hint}</span>
             </p>
           </div>
-          <Button tone="secondary" className="flex-1 sm:flex-none lg:hidden" onClick={() => setPickerOpen((o) => !o)}>
-            <BookOpen className="size-4" /> Đổi bộ thẻ
+          <Button tone="secondary" className="shrink-0 max-sm:!px-3 lg:hidden" onClick={() => setPickerOpen((o) => !o)} aria-label="Đổi bộ thẻ">
+            <BookOpen className="size-4" /> <span className="hidden sm:inline">Đổi bộ thẻ</span>
           </Button>
-          <Button tone={optionsOpen ? "primary" : "secondary"} className="flex-1 sm:flex-none" onClick={() => setOptionsOpen((o) => !o)} aria-expanded={optionsOpen}>
-            <SlidersHorizontal className="size-4" /> Tuỳ chọn
+          <Button
+            tone={optionsOpen ? "primary" : "secondary"}
+            className="shrink-0 max-sm:!px-3"
+            onClick={() => setOptionsOpen((o) => !o)}
+            aria-expanded={optionsOpen}
+            aria-label="Tuỳ chọn"
+          >
+            <SlidersHorizontal className="size-4" /> <span className="hidden sm:inline">Tuỳ chọn</span>
           </Button>
         </div>
 
@@ -361,7 +369,7 @@ const FlashcardHubContent: React.FC = () => {
                   title={m.hint}
                   onClick={() => update({ mode: m.value })}
                   className={cx(
-                    "inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-medium transition cursor-pointer active:scale-95",
+                    "inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-sm font-medium transition cursor-pointer active:scale-95 sm:gap-2 sm:px-3.5 sm:py-2",
                     active ? "border-brand bg-brand text-white shadow-card" : "border-line bg-surface text-muted hover:text-fg",
                   )}
                 >
@@ -426,6 +434,18 @@ const FlashcardHubContent: React.FC = () => {
                 ))}
               </div>
             </div>
+            <div>
+              <p className="mb-2 text-sm font-semibold">Nghĩa câu ví dụ</p>
+              <Segmented
+                label="Nghĩa câu ví dụ"
+                value={settings.showExampleMeaning ? "show" : "hide"}
+                options={[
+                  { value: "hide", label: "Ẩn, bấm để xem" },
+                  { value: "show", label: "Luôn hiện" },
+                ]}
+                onChange={(v) => setSettings((s) => ({ ...s, showExampleMeaning: v === "show" }))}
+              />
+            </div>
             {prefs.mode === "srs" && (
               <div>
                 <p className="mb-2 text-sm font-semibold">Từ mới mỗi lượt</p>
@@ -466,7 +486,7 @@ const FlashcardHubContent: React.FC = () => {
         )}
 
         {prefs.mode === "srs" && srsCards && cards && (
-          <div className="flex flex-wrap gap-2 text-sm">
+          <div className="hidden flex-wrap gap-2 text-sm sm:flex">
             <Badge tone="brand">{srsCards.length} thẻ lượt này</Badge>
             <Badge tone="muted">Bộ thẻ có {cards.length} thẻ</Badge>
           </div>
