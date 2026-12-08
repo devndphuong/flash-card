@@ -12,6 +12,8 @@ export interface Settings {
   speakOnFlip: boolean;
   /** Read the example sentences when the back of a card is shown. */
   speakExamples: boolean;
+  /** Show the translation of example sentences right away (otherwise tap to reveal). */
+  showExampleMeaning: boolean;
   /** Typeface for the word on flashcards. */
   cardFont: CardFont;
   /** Desktop sidebar shown as icons only. */
@@ -34,6 +36,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoSpeak: false,
   speakOnFlip: false,
   speakExamples: false,
+  showExampleMeaning: false,
   cardFont: "mincho",
   sidebarCollapsed: false,
 };
@@ -52,6 +55,7 @@ export function normalizeSettings(value: unknown): Settings {
     autoSpeak: bool(v.autoSpeak, DEFAULT_SETTINGS.autoSpeak),
     speakOnFlip: bool(v.speakOnFlip, DEFAULT_SETTINGS.speakOnFlip),
     speakExamples: bool(v.speakExamples, DEFAULT_SETTINGS.speakExamples),
+    showExampleMeaning: bool(v.showExampleMeaning, DEFAULT_SETTINGS.showExampleMeaning),
     cardFont: CARD_FONTS.some((f) => f.value === v.cardFont) ? (v.cardFont as CardFont) : DEFAULT_SETTINGS.cardFont,
     sidebarCollapsed: bool(v.sidebarCollapsed, DEFAULT_SETTINGS.sidebarCollapsed),
   };

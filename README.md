@@ -20,6 +20,7 @@ npm run build
 | --- | --- |
 | `/` | Trang chủ: mục tiêu mỗi ngày, chuỗi ngày học, thẻ đến hạn, học tiếp bộ thẻ gần nhất |
 | `/flashcard` | **Mọi chế độ học trong một chỗ.** Chọn bộ thẻ (giáo trình nhiều bài, bảng chữ cái, JLPT N5–N1, Kanji, thẻ đến hạn, sổ từ khó) và chế độ: Lật thẻ, Ôn SRS, Trắc nghiệm, Gõ đáp án, Nghe, Viết Kanji. Đường dẫn dạng `/flashcard?deck=lesson:1,2&mode=quiz` chia sẻ được |
+| `/grammar` | Bưu thiếp ngữ pháp N5 và N4: mỗi tấm một mẫu câu kèm hội thoại ngắn, nghe cả đoạn hoặc từng câu (hai giọng), mẫu ngữ pháp được tô màu, ẩn/hiện nghĩa tiếng Việt, chế độ luyện nghe che chữ, đóng dấu "済" khi đã thuộc, album theo cấp độ. Nội dung tự soạn trong `src/data/grammar.ts` |
 | `/kanji` | 2.400+ Kanji: âm Hán Việt, On/Kun, nghĩa, số nét, thứ tự nét (hoạt hình), tập viết, các từ chứa chữ đó |
 | `/radicals` | 214 bộ thủ Khang Hy theo số nét, tên Hán Việt, nghĩa và các Kanji thuộc bộ |
 | `/search` | Tra từ trong giáo trình + JLPT và Kanji bằng Kanji, kana, romaji (tự đổi `taberu` → たべる) hoặc tiếng Việt |

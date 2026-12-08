@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import React, { useEffect, useState } from "react";
-import { BarChart3, BookOpenText, House, Layers, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Shapes, Sun, SunMoon, X } from "lucide-react";
+import { BarChart3, BookOpenText, House, Layers, Mail, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Shapes, Sun, SunMoon, X } from "lucide-react";
 import type { ThemeChoice } from "@/lib/settings";
 import { useHydrated, useSettings } from "../common/hooks";
 import { applyTheme } from "./theme";
@@ -10,6 +10,7 @@ import { applyTheme } from "./theme";
 const NAV = [
   { href: "/", label: "Trang chủ", icon: House },
   { href: "/flashcard", label: "Flashcard", icon: Layers },
+  { href: "/grammar", label: "Ngữ pháp", icon: Mail },
   { href: "/kanji", label: "Kanji", icon: BookOpenText },
   { href: "/radicals", label: "Bộ thủ", icon: Shapes },
   { href: "/search", label: "Tra cứu", icon: Search },
@@ -198,7 +199,7 @@ const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
       {/* Bottom tab bar (mobile) */}
       <nav
         aria-label="Điều hướng chính"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 grid grid-cols-6 border-t border-line bg-surface/95 backdrop-blur pb-[env(safe-area-inset-bottom)]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 grid grid-cols-7 border-t border-line bg-surface/95 backdrop-blur pb-[env(safe-area-inset-bottom)]"
       >
         {NAV.map(({ href, label, icon: Icon }) => {
           const active = isActive(pathname, href);
@@ -207,7 +208,7 @@ const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
               key={href}
               href={href}
               aria-current={active ? "page" : undefined}
-              className={`flex flex-col items-center gap-0.5 py-2 text-[10px] font-medium ${active ? "text-brand" : "text-muted"}`}
+              className={`flex flex-col items-center gap-0.5 py-2 text-[10px] font-medium whitespace-nowrap ${active ? "text-brand" : "text-muted"}`}
             >
               <Icon className="size-5" />
               {label}

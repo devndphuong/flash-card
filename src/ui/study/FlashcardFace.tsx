@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import React, { useRef, useState } from "react";
 import { Volume2 } from "lucide-react";
 import type { Flashcard } from "@/data/flashcard";
@@ -7,6 +6,7 @@ import { kanjiIn } from "@/lib/decks";
 import type { VisibleFields } from "@/lib/storage";
 import { canSpeak, speakJapanese, speechText } from "@/lib/speech";
 import Examples from "../common/Examples";
+import KanjiPopup from "../kanji/KanjiPopup";
 import { cx } from "../common/ui";
 
 export const SpeakButton: React.FC<{ card: Flashcard; className?: string }> = ({ card, className = "" }) => {
@@ -47,7 +47,7 @@ interface Props {
 /** Buttons and links inside the card keep their own clicks instead of flipping it. */
 const isControl = (target: EventTarget | null) => target instanceof Element && !!target.closest("button, a, input, [data-no-flip]");
 
-const SWIPE_THRESHOLD = 110;
+const SWIPE_THRESHOLD = 80;
 
 const JapaneseSide: React.FC<{ card: Flashcard; fields: VisibleFields; wordClassName: string }> = ({ card, fields, wordClassName }) => (
   <div className="flex flex-col items-center gap-2 text-center">
@@ -67,29 +67,64 @@ const JapaneseSide: React.FC<{ card: Flashcard; fields: VisibleFields; wordClass
 );
 
 const KanjiChips: React.FC<{ word: string }> = ({ word }) => {
+  const [open, setOpen] = useState<string | null>(null);
   const chars = kanjiIn(word);
   if (chars.length === 0 || (chars.length === 1 && word.length === 1)) return null;
   return (
     <div className="flex flex-wrap justify-center gap-1.5">
       {chars.map((ch) => (
-        <Link
+        <button
           key={ch}
-          href={`/kanji?k=${encodeURIComponent(ch)}`}
-          onClick={(e) => e.stopPropagation()}
-          onPointerDown={(e) => e.stopPropagation()}
-          className="rounded-lg border border-line bg-surface px-2 py-0.5 font-card text-xl hover:border-brand hover:text-brand"
-          title={`Xem kanji ${ch}`}
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setOpen(ch);
+          }}
+          className="rounded-lg border border-line bg-surface px-2 py-0.5 font-card text-xl transition hover:border-brand hover:text-brand active:scale-95 cursor-pointer"
+          title={`Xem nhanh chữ ${ch}`}
+          aria-label={`Xem nhanh chữ ${ch}`}
         >
           {ch}
-        </Link>
+        </button>
       ))}
+      {open && <KanjiPopup ch={open} onClose={() => setOpen(null)} />}
     </div>
   );
 };
 
 const FlashcardFace: React.FC<Props> = ({ card, flipped, japaneseFirst, fields, wordClassName, onFlip, onSwipe, leaving }) => {
-  const [drag, setDrag] = useState(0);
-  const start = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  // Dragging moves the card directly through its style (no React render per
+  // pointer move), so it follows the finger smoothly; only the hint badge uses state.
+  const cardRef = useRef<HTMLDivElement>(null);
+  const gesture = useRef<{ x: number; y: number; t: number; dx: number; axis: "x" | "y" | null; id: number } | null>(null);
+  const [swipeHint, setSwipeHint] = useState<"good" | "bad" | null>(null);
+
+  const setOffset = (dx: number, animate: boolean) => {
+    const el = cardRef.current;
+    if (!el) return;
+    el.style.transition = animate ? "transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1)" : "none";
+    el.style.transform = dx ? `translateX(${dx}px) rotate(${dx / 22}deg)` : "";
+  };
+
+  const endGesture = (cancelled: boolean) => {
+    const g = gesture.current;
+    gesture.current = null;
+    setSwipeHint(null);
+    if (!g) return;
+    if (g.axis === null && !cancelled) {
+      onFlip();
+      return;
+    }
+    if (g.axis === "x" && !cancelled && onSwipe) {
+      const velocity = Math.abs(g.dx) / Math.max(1, performance.now() - g.t);
+      if (Math.abs(g.dx) > SWIPE_THRESHOLD || (Math.abs(g.dx) > 40 && velocity > 0.5)) {
+        // Hand over to the "leaving" animation, which starts from where the finger let go.
+        onSwipe(g.dx > 0);
+        return;
+      }
+    }
+    setOffset(0, true);
+  };
 
   const front = japaneseFirst ? "jp" : "vi";
   const renderSide = (side: "jp" | "vi", isBack: boolean) =>
@@ -121,7 +156,6 @@ const FlashcardFace: React.FC<Props> = ({ card, flipped, japaneseFirst, fields, 
       </div>
     );
 
-  const swipeHint = drag > 40 ? "good" : drag < -40 ? "bad" : null;
 
   return (
     <div className="flip-scene mx-auto w-full max-w-xl select-none animate-card-in">
@@ -136,37 +170,35 @@ const FlashcardFace: React.FC<Props> = ({ card, flipped, japaneseFirst, fields, 
           }
         }}
         onPointerDown={(e) => {
-          if (isControl(e.target)) return;
-          start.current = { x: e.clientX, y: e.clientY, moved: false };
-          (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+          if (isControl(e.target) || (e.pointerType === "mouse" && e.button !== 0)) return;
+          gesture.current = { x: e.clientX, y: e.clientY, t: performance.now(), dx: 0, axis: null, id: e.pointerId };
         }}
         onPointerMove={(e) => {
-          if (!start.current) return;
-          const dx = e.clientX - start.current.x;
-          if (Math.abs(dx) > 8) start.current.moved = true;
-          if (onSwipe && start.current.moved) setDrag(dx);
+          const g = gesture.current;
+          if (!g || g.id !== e.pointerId) return;
+          const dx = e.clientX - g.x;
+          const dy = e.clientY - g.y;
+          if (g.axis === null) {
+            if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+            // Mostly vertical: leave it to scrolling. Mostly horizontal: it is a swipe.
+            g.axis = Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+            if (g.axis === "x") (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+          }
+          if (g.axis !== "x" || !onSwipe) return;
+          g.dx = dx;
+          setOffset(dx, false);
+          setSwipeHint(dx > 40 ? "good" : dx < -40 ? "bad" : null);
         }}
-        onPointerUp={() => {
-          const s = start.current;
-          start.current = null;
-          if (!s) return;
-          if (!s.moved) onFlip();
-          else if (onSwipe && Math.abs(drag) > SWIPE_THRESHOLD) onSwipe(drag > 0);
-          setDrag(0);
-        }}
-        onPointerCancel={() => {
-          start.current = null;
-          setDrag(0);
-        }}
+        onPointerUp={() => endGesture(false)}
+        onPointerCancel={() => endGesture(true)}
+        onLostPointerCapture={() => gesture.current?.axis === "x" && endGesture(false)}
+        ref={cardRef}
         className={cx(
-          "relative h-[22rem] sm:h-[26rem] cursor-pointer touch-pan-y outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-3xl",
+          // On phones the card takes what is left of the screen, so the answer buttons stay visible.
+          "relative h-[clamp(15rem,calc(100dvh-23.5rem),26rem)] sm:h-[26rem] cursor-pointer touch-pan-y outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-3xl will-change-transform",
           leaving === "good" && "card-leave-good",
           leaving === "bad" && "card-leave-bad",
         )}
-        style={{
-          transform: drag ? `translateX(${drag}px) rotate(${drag / 25}deg)` : undefined,
-          transition: drag ? "none" : "transform 0.25s ease",
-        }}
       >
         <div className={cx("flip-card relative h-full w-full", flipped && "is-flipped")}>
           {(["front", "back"] as const).map((face) => {
@@ -177,7 +209,7 @@ const FlashcardFace: React.FC<Props> = ({ card, flipped, japaneseFirst, fields, 
                 key={face}
                 aria-hidden={isBack !== flipped}
                 className={cx(
-                  "flip-face absolute inset-0 flex flex-col items-center rounded-3xl border border-line p-6 shadow-card overflow-y-auto scrollbar-thin",
+                  "flip-face absolute inset-0 flex flex-col items-center rounded-3xl border border-line p-5 sm:p-6 shadow-card overflow-y-auto overscroll-contain touch-pan-y scrollbar-thin",
                   isBack ? "flip-back justify-start pt-10" : "justify-center",
                 )}
                 style={{ background: side === "jp" ? "var(--card-jp)" : "var(--card-vi)" }}

@@ -1,9 +1,9 @@
 // Offline support: pages are network-first (fresh when online, cached copy when
 // offline); data files, stroke data and build assets are cache-first.
-const VERSION = "v1";
+const VERSION = "v2";
 const PAGES = `pages-${VERSION}`;
 const ASSETS = `assets-${VERSION}`;
-const PRECACHE = ["/", "/flashcard", "/kanji", "/radicals", "/search", "/stats"];
+const PRECACHE = ["/", "/flashcard", "/grammar", "/kanji", "/radicals", "/search", "/stats"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
