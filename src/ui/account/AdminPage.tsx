@@ -2,7 +2,7 @@
 import Link from "next/link";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Activity, Lock, LockOpen, RefreshCw, Search, ShieldCheck, ShieldOff, Trash2, UserRound, Users } from "lucide-react";
+import { Activity, Lock, LockOpen, Pencil, RefreshCw, Search, ShieldCheck, ShieldOff, Trash2, UserPlus, UserRound, Users } from "lucide-react";
 import { cloud as client, cloudConfigured } from "@/lib/cloud";
 import {
   type AdminUser,
@@ -12,6 +12,8 @@ import {
   canChangeRole,
   canChangeStatus,
   canDelete,
+  canEdit,
+  creatableRoles,
   filterUsers,
   isAdmin,
   toAdminUser,
@@ -20,6 +22,7 @@ import {
 import { Badge, Button, EmptyState, PageHeader, Panel, Segmented, Spinner, cx } from "../common/ui";
 import { useHydrated } from "../common/hooks";
 import { loadProfile, useCloud } from "./cloudSync";
+import { UserFormDialog, type UserFormValues } from "./UserFormDialog";
 
 type Action = { kind: "role" | "status" | "delete"; user: AdminUser };
 
@@ -148,6 +151,8 @@ const AdminPage: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  /** null: closed; "new": create; a user: edit. */
+  const [form, setForm] = useState<AdminUser | "new" | null>(null);
   const allowed = isAdmin(me);
 
   const load = useCallback(async () => {
@@ -205,6 +210,24 @@ const AdminPage: React.FC = () => {
             : `Đã mở khoá ${who}.`,
     );
     await load();
+  };
+
+  const saveForm = async (values: UserFormValues): Promise<string | null> => {
+    const sb = client();
+    if (!sb || !form) return "Chưa kết nối được máy chủ.";
+    const { error: err } =
+      form === "new"
+        ? await sb.rpc("admin_create_user", { p_email: values.email, p_password: values.password, p_display_name: values.displayName, p_role: values.role })
+        : await sb.rpc("admin_update_user", {
+            p_target: form.id,
+            p_email: values.email,
+            p_display_name: values.displayName,
+            p_password: values.password || null,
+          });
+    if (err) return errText(err);
+    setToast(form === "new" ? `Đã tạo tài khoản ${values.displayName}.` : `Đã lưu thay đổi cho ${values.displayName}.`);
+    await load();
+    return null;
   };
 
   const open = (kind: Action["kind"], user: AdminUser) => {
@@ -288,14 +311,20 @@ const AdminPage: React.FC = () => {
                 const role = me && canChangeRole(me, u);
                 const status = me && canChangeStatus(me, u);
                 const del = me && canDelete(me, u);
+                const edit = me && canEdit(me, u);
                 return (
                   <UserRow
                     key={u.id}
                     user={u}
                     me={me?.id ?? ""}
                     actions={
-                      role || status || del ? (
+                      role || status || del || edit ? (
                         <>
+                          {edit && (
+                            <Button size="sm" tone="secondary" onClick={() => setForm(u)} aria-label={`Sửa tài khoản ${u.email}`}>
+                              <Pencil className="size-4" /> Sửa
+                            </Button>
+                          )}
                           {role && (
                             <Button size="sm" tone="secondary" onClick={() => open("role", u)}>
                               {u.role === "admin" ? <ShieldOff className="size-4" /> : <ShieldCheck className="size-4" />}
@@ -323,7 +352,7 @@ const AdminPage: React.FC = () => {
           </Panel>
         )}
         <p className="text-xs text-muted">
-          Super Admin: cấp/bỏ quyền Admin, khoá, mở khoá và xoá tài khoản. Admin: khoá và mở khoá người học. Không ai thay đổi được Super Admin.
+          Super Admin: tạo tài khoản (cả Admin), sửa, cấp/bỏ quyền Admin, khoá, mở khoá và xoá tài khoản. Admin: tạo, sửa, khoá và mở khoá người học. Tài khoản tạo ở đây dùng được ngay, không cần email. Không ai thay đổi được Super Admin.
         </p>
       </div>
     );
@@ -335,9 +364,14 @@ const AdminPage: React.FC = () => {
         subtitle={me ? `Bạn đang đăng nhập với quyền ${ROLE_LABEL[me.role]}.` : "Dành cho quản trị viên."}
         actions={
           allowed && (
-            <Button tone="ghost" size="sm" onClick={() => void loadProfile().then(load)}>
-              <RefreshCw className="size-4" /> Làm mới
-            </Button>
+            <div className="flex gap-2">
+              <Button tone="ghost" size="sm" onClick={() => void loadProfile().then(load)} aria-label="Làm mới">
+                <RefreshCw className="size-4" /> <span className="hidden sm:inline">Làm mới</span>
+              </Button>
+              <Button tone="primary" size="sm" onClick={() => setForm("new")}>
+                <UserPlus className="size-4" /> Tạo tài khoản
+              </Button>
+            </div>
           )
         }
       />
@@ -345,6 +379,11 @@ const AdminPage: React.FC = () => {
       {/* Portalled: the page wrapper animates with a transform, which would trap fixed overlays under the nav bars. */}
       {action &&
         createPortal(<ConfirmDialog action={action} busy={busy} error={actionError} onCancel={() => setAction(null)} onConfirm={() => void run()} />, document.body)}
+      {form &&
+        createPortal(
+          <UserFormDialog key={form === "new" ? "new" : form.id} user={form === "new" ? null : form} roles={creatableRoles(me)} onCancel={() => setForm(null)} onSubmit={saveForm} />,
+          document.body,
+        )}
       {toast &&
         createPortal(
         <div role="status" className="fixed inset-x-0 bottom-24 z-[60] mx-auto w-fit max-w-[90vw] rounded-full bg-fg px-4 py-2 text-sm text-surface shadow-card animate-fade-up md:bottom-8">

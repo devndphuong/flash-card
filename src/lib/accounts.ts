@@ -129,3 +129,30 @@ export function userStats(users: AdminUser[], now = Date.now()) {
     activeWeek: users.filter((u) => u.lastSeenAt && now - Date.parse(u.lastSeenAt) <= week).length,
   };
 }
+
+/** Editing someone's name, e-mail or password follows the locking rule. */
+export const canEdit = canChangeStatus;
+
+/** Roles an admin may give to an account they create. */
+export function creatableRoles(actor: Profile | null): Role[] {
+  if (!actor || actor.status !== "active") return [];
+  if (actor.role === "super_admin") return ["user", "admin"];
+  return actor.role === "admin" ? ["user"] : [];
+}
+
+/** A readable random password that passes passwordProblem (letters, digits, a symbol). */
+export function generatePassword(random: () => number = Math.random, length = 12): string {
+  const lower = "abcdefghjkmnpqrstuvwxyz";
+  const upper = "ABCDEFGHJKMNPQRSTUVWXYZ";
+  const digits = "23456789";
+  const symbols = "!@#$%*?";
+  const all = lower + upper + digits;
+  const pick = (set: string) => set[Math.floor(random() * set.length) % set.length];
+  const chars = [pick(lower), pick(upper), pick(digits), pick(symbols)];
+  while (chars.length < length) chars.push(pick(all));
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1)) % (i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join("");
+}
