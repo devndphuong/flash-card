@@ -1,5 +1,8 @@
 "use client";
-import { useSyncExternalStore } from "react";
+import type React from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { readSession, writeSession } from "@/lib/savedSession";
+import { type GrammarStudy, GRAMMAR_STUDY_KEY, emptyGrammarStudy, loadGrammarStudy, saveGrammarStudy } from "@/lib/grammar";
 import { type ProgressStore, PROGRESS_KEY, emptyProgress, loadProgress, saveProgress } from "@/lib/progress";
 import { type Settings, DEFAULT_SETTINGS, SETTINGS_KEY, loadSettings, saveSettings } from "@/lib/settings";
 
@@ -18,7 +21,7 @@ export const useHydrated = (): boolean =>
  * it, so the home page, flashcards and statistics always agree. Changes made
  * in another tab are picked up through the "storage" event.
  */
-function createPersistentStore<T>(key: string, load: () => T, save: (value: T) => void, serverValue: T) {
+export function createPersistentStore<T>(key: string, load: () => T, save: (value: T) => void, serverValue: T) {
   let value: T | undefined;
   const listeners = new Set<() => void>();
   const emit = () => listeners.forEach((l) => l());
@@ -54,7 +57,7 @@ function createPersistentStore<T>(key: string, load: () => T, save: (value: T) =
     useSyncExternalStore(subscribe, get, () => serverValue),
     set,
   ];
-  return { get, set, useValue };
+  return { get, set, subscribe, useValue };
 }
 
 const SERVER_PROGRESS = emptyProgress();
@@ -66,3 +69,31 @@ export const settingsStore = createPersistentStore<Settings>(SETTINGS_KEY, loadS
 export const useProgress = progressStore.useValue;
 /** App settings (daily goal, theme, auto-speak). */
 export const useSettings = settingsStore.useValue;
+
+/**
+ * useState that survives leaving the page: the value is restored from the
+ * saved session `key` when it passes `isValid`, and saved after each change.
+ * Use it only in components that render on the client after hydration.
+ */
+export function useSavedState<T>(
+  key: string,
+  initial: () => T,
+  isValid: (value: unknown) => value is T,
+): [T, React.Dispatch<React.SetStateAction<T>>] {
+  const [value, setValue] = useState<T>(() => readSession(key, isValid) ?? initial());
+  const first = useRef(true);
+  useEffect(() => {
+    // Skip the first render: restoring a session must not refresh its timestamp twice.
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    writeSession(key, value);
+  }, [key, value]);
+  return [value, setValue];
+}
+
+const SERVER_GRAMMAR_STUDY = emptyGrammarStudy();
+export const grammarStudyStore = createPersistentStore<GrammarStudy>(GRAMMAR_STUDY_KEY, loadGrammarStudy, saveGrammarStudy, SERVER_GRAMMAR_STUDY);
+/** Dialogues listened to and shadowed, and best grammar quiz scores. */
+export const useGrammarStudy = grammarStudyStore.useValue;

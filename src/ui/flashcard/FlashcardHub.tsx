@@ -267,6 +267,8 @@ const FlashcardHubContent: React.FC = () => {
   const bigWord = deck.kind === "alphabet" || deck.kind === "kanji";
   const mode = STUDY_MODES.find((m) => m.value === prefs.mode)!;
   const sessionKey = `${prefs.deck}|${prefs.mode}|${prefs.direction}|${prefs.count}|${prefs.newLimit}|${version}`;
+  // Where the current round is saved: one per deck and mode (and quiz options), so each resumes on its own.
+  const storageKey = `flashcard:${prefs.deck}|${prefs.mode}${prefs.mode === "quiz" ? `|${prefs.direction}` : ""}${["quiz", "typing", "listen"].includes(prefs.mode) ? `|${prefs.count}` : ""}`;
   const quizMode: QuizMode = prefs.mode === "quiz" ? prefs.direction : (prefs.mode as QuizMode);
 
   let body: React.ReactNode;
@@ -295,6 +297,7 @@ const FlashcardHubContent: React.FC = () => {
     body = (
       <StudySession
         key={sessionKey}
+        storageKey={storageKey}
         deck={prefs.mode === "srs" ? (srsCards ?? []) : state.cards}
         title={title}
         fields={fields}
@@ -308,8 +311,8 @@ const FlashcardHubContent: React.FC = () => {
         }
       />
     );
-  else if (prefs.mode === "write") body = <WritingPractice key={sessionKey} cards={state.cards} />;
-  else body = <QuizRunner key={sessionKey} cards={state.cards} mode={quizMode} count={prefs.count} />;
+  else if (prefs.mode === "write") body = <WritingPractice key={sessionKey} cards={state.cards} storageKey={storageKey} />;
+  else body = <QuizRunner key={sessionKey} cards={state.cards} mode={quizMode} count={prefs.count} storageKey={storageKey} />;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">

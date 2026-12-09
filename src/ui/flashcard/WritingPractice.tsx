@@ -7,6 +7,8 @@ import { type KanjiMap, hanVietLabel, kanjiIn } from "@/lib/decks";
 import { loadKanji } from "@/lib/dataClient";
 import { recordStudyAnswer } from "@/lib/progress";
 import { today } from "@/lib/srs";
+import { readSession, writeSession } from "@/lib/savedSession";
+import { isRecord } from "@/lib/storage";
 import { fisherYatesShuffle } from "@/utils/handle";
 import StrokeWriter, { type StrokeWriterHandle } from "../kanji/StrokeWriter";
 import { useProgress } from "../common/hooks";
@@ -15,11 +17,33 @@ import { Badge, Button, EmptyState, Panel, ProgressBar, cx } from "../common/ui"
 type Result = "good" | "bad";
 
 /** Draw every kanji of the deck stroke by stroke; few mistakes count as known. */
-const WritingPractice: React.FC<{ cards: Flashcard[] }> = ({ cards }) => {
+interface SavedWriting {
+  chars: string[];
+  pos: number;
+  results: Record<string, Result>;
+}
+
+const isSavedWriting = (v: unknown): v is SavedWriting =>
+  isRecord(v) &&
+  Array.isArray(v.chars) &&
+  v.chars.every((c) => typeof c === "string") &&
+  Number.isInteger(v.pos) &&
+  isRecord(v.results);
+
+const WritingPractice: React.FC<{ cards: Flashcard[]; storageKey?: string }> = ({ cards, storageKey }) => {
   const initial = useMemo(() => kanjiIn(cards.map((c) => c.word).join("")), [cards]);
-  const [chars, setChars] = useState(initial);
-  const [pos, setPos] = useState(0);
-  const [results, setResults] = useState<Record<string, Result>>({});
+  // Resume the drill if it was saved for the same set of kanji.
+  const [restored] = useState(() => {
+    const saved = storageKey ? readSession(storageKey, isSavedWriting) : null;
+    const same = saved && saved.chars.length === initial.length && [...saved.chars].sort().join("") === [...initial].sort().join("");
+    return same ? saved : null;
+  });
+  const [chars, setChars] = useState(restored?.chars ?? initial);
+  const [pos, setPos] = useState(restored ? Math.min(Math.max(restored.pos, 0), Math.max(initial.length - 1, 0)) : 0);
+  const [results, setResults] = useState<Record<string, Result>>(restored?.results ?? {});
+  useEffect(() => {
+    if (storageKey && chars.length > 0) writeSession(storageKey, { chars, pos, results } satisfies SavedWriting);
+  }, [storageKey, chars, pos, results]);
   const [map, setMap] = useState<KanjiMap | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [mistakes, setMistakes] = useState(0);

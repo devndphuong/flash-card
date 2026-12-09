@@ -331,3 +331,21 @@ html[data-sidebar="collapsed"] .app-sidebar .nav-item {
 @media (prefers-reduced-motion: reduce) {
   .animate-stamp { animation: none; }
 }
+
+/* Grammar highlight outside postcards */
+mark.grammar-mark {
+  color: inherit;
+  font-weight: 600;
+  border-radius: 2px;
+  background: linear-gradient(transparent 58%, color-mix(in srgb, var(--brand) 32%, transparent) 58%);
+}
+mark.grammar-mark.postcard-mark {
+  background: linear-gradient(transparent 58%, color-mix(in srgb, var(--airmail-red) 28%, transparent) 58%);
+}
+@keyframes shadow-countdown {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+.shadow-countdown {
+  animation: shadow-countdown linear both;
+}

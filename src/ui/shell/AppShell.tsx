@@ -1,11 +1,14 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
-import { BarChart3, BookOpenText, House, Layers, Mail, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Shapes, Sun, SunMoon, X } from "lucide-react";
+import { BarChart3, BookOpenText, CloudAlert, CloudCheck, House, Layers, Mail, Menu, ShieldCheck, UserRound, Moon, PanelLeftClose, PanelLeftOpen, Search, Shapes, Sun, SunMoon, X } from "lucide-react";
 import type { ThemeChoice } from "@/lib/settings";
+import { isRecord, readJSON, writeJSON } from "@/lib/storage";
 import { useHydrated, useSettings } from "../common/hooks";
 import { applyTheme } from "./theme";
+import { useCloud, useCloudSync } from "../account/cloudSync";
+import { isAdmin } from "@/lib/accounts";
 
 const NAV = [
   { href: "/", label: "Trang chủ", icon: House },
@@ -44,6 +47,52 @@ function ThemeSwitcher() {
   );
 }
 
+/** Link to the account page, showing whether progress is synced. */
+function AccountLink({ withLabel = false, onNavigate }: { withLabel?: boolean; onNavigate?: () => void }) {
+  const cloud = useCloud();
+  const pathname = usePathname();
+  const signedIn = !!cloud.userId;
+  const Icon = cloud.status === "error" || cloud.profile?.status === "disabled" ? CloudAlert : signedIn ? CloudCheck : UserRound;
+  const label = signedIn ? cloud.profile?.displayName || cloud.email || "Tài khoản" : "Đăng nhập / Đăng ký";
+  const locked = cloud.profile?.status === "disabled";
+  return (
+    <Link
+      href="/account"
+      onClick={onNavigate}
+      title={signedIn ? `Đã đồng bộ: ${cloud.email ?? ""}` : "Đăng nhập để lưu tiến độ lên mây"}
+      aria-current={pathname === "/account" ? "page" : undefined}
+      className={
+        withLabel
+          ? `nav-item flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors active:scale-[0.97] ${pathname === "/account" ? "bg-brand-soft text-brand" : "text-muted hover:bg-surface-2 hover:text-fg"}`
+          : "inline-flex size-9 items-center justify-center rounded-xl text-muted hover:bg-surface-2 hover:text-fg"
+      }
+    >
+      <Icon className={`size-5 shrink-0 ${cloud.status === "error" || locked ? "text-bad" : signedIn ? "text-good" : ""}`} />
+      {withLabel ? <span className="nav-label truncate">{label}</span> : <span className="sr-only">{label}</span>}
+    </Link>
+  );
+}
+
+/** Account management, shown only to admins. */
+function AdminLink({ onNavigate }: { onNavigate?: () => void }) {
+  const cloud = useCloud();
+  const pathname = usePathname();
+  if (!isAdmin(cloud.profile)) return null;
+  const active = pathname === "/admin";
+  return (
+    <Link
+      href="/admin"
+      onClick={onNavigate}
+      title="Quản lý tài khoản"
+      aria-current={active ? "page" : undefined}
+      className={`nav-item flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors active:scale-[0.97] ${active ? "bg-brand-soft text-brand" : "text-muted hover:bg-surface-2 hover:text-fg"}`}
+    >
+      <ShieldCheck className="size-5 shrink-0" />
+      <span className="nav-label truncate">Quản lý tài khoản</span>
+    </Link>
+  );
+}
+
 function useServiceWorker() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
@@ -53,10 +102,48 @@ function useServiceWorker() {
   }, []);
 }
 
+const LAST_URL_KEY = "lastUrls";
+
+/** Section of the menu a path belongs to. */
+const sectionOf = (pathname: string) => NAV.find((n) => n.href !== "/" && isActive(pathname, n.href))?.href ?? null;
+
+/**
+ * Menu links reopen each section where it was left (its deck, kanji, search…),
+ * so switching features never loses your place.
+ */
+function rememberedHref(href: string): string {
+  if (href === "/") return href;
+  const saved = readJSON<Record<string, string>>(LAST_URL_KEY, (v): v is Record<string, string> => isRecord(v), {})[href];
+  return typeof saved === "string" && saved.startsWith(href) ? saved : href;
+}
+
+function rememberCurrentUrl() {
+  const section = sectionOf(window.location.pathname);
+  if (!section) return;
+  const urls = readJSON<Record<string, string>>(LAST_URL_KEY, (v): v is Record<string, string> => isRecord(v), {});
+  urls[section] = window.location.pathname + window.location.search;
+  writeJSON(LAST_URL_KEY, urls);
+}
+
 const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const pathname = usePathname();
+  const router = useRouter();
+  const openSection = (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    rememberCurrentUrl();
+    const target = rememberedHref(href);
+    if (target !== href) {
+      e.preventDefault();
+      router.push(target);
+    }
+  };
+  useEffect(() => {
+    window.addEventListener("pagehide", rememberCurrentUrl);
+    return () => window.removeEventListener("pagehide", rememberCurrentUrl);
+  }, []);
   const [settings, setSettings] = useSettings();
   useServiceWorker();
+  useCloudSync();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [lastPath, setLastPath] = useState(pathname);
@@ -89,7 +176,10 @@ const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         <Link
           key={href}
           href={href}
-          onClick={onNavigate}
+          onClick={(e) => {
+            openSection(e, href);
+            onNavigate?.();
+          }}
           title={label}
           aria-current={active ? "page" : undefined}
           className={`nav-item flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors active:scale-[0.97] ${
@@ -128,6 +218,8 @@ const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
           {navLinks()}
         </nav>
         <div className="mt-auto flex flex-col gap-1">
+          <AdminLink />
+          <AccountLink withLabel />
           <button
             type="button"
             onClick={toggleSidebar}
@@ -162,6 +254,8 @@ const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
             </div>
             <nav aria-label="Điều hướng chính" className="flex flex-col gap-1">
               {navLinks(() => setDrawerOpen(false))}
+              <AdminLink onNavigate={() => setDrawerOpen(false)} />
+              <AccountLink withLabel onNavigate={() => setDrawerOpen(false)} />
             </nav>
           </div>
         </div>
@@ -185,7 +279,10 @@ const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
               Nihongo
             </Link>
           </div>
-          <ThemeSwitcher />
+          <div className="flex items-center gap-1">
+            <AccountLink />
+            <ThemeSwitcher />
+          </div>
         </header>
 
         <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 pb-28 md:pb-10">
@@ -207,6 +304,7 @@ const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
             <Link
               key={href}
               href={href}
+              onClick={(e) => openSection(e, href)}
               aria-current={active ? "page" : undefined}
               className={`flex flex-col items-center gap-0.5 py-2 text-[10px] font-medium whitespace-nowrap ${active ? "text-brand" : "text-muted"}`}
             >
