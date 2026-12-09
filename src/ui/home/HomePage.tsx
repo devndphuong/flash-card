@@ -15,7 +15,7 @@ const TILES = [
   { href: "/flashcard?deck=lesson:1&mode=learn", title: "Giáo trình", text: "Từ vựng theo bài", icon: NotebookPen, tone: "from-violet-500 to-indigo-500" },
   { href: "/flashcard?deck=alphabet:1,2&mode=learn", title: "Bảng chữ cái", text: "Hiragana · Katakana", icon: Type, tone: "from-pink-500 to-rose-500" },
   { href: "/flashcard?deck=jlpt:5&mode=learn", title: "JLPT N5 → N1", text: "8.000+ từ theo cấp độ", icon: Languages, tone: "from-sky-500 to-cyan-500" },
-  { href: "/grammar", title: "Bưu thiếp ngữ pháp", text: "Hội thoại N5 · N4 có nghĩa", icon: Mail, tone: "from-red-500 to-blue-600" },
+  { href: "/grammar", title: "Ngữ pháp theo bài", text: "Hội thoại, shadowing N5 · N4", icon: Mail, tone: "from-red-500 to-blue-600" },
   { href: "/kanji", title: "Kanji", text: "Hán Việt, nét viết, tập viết", icon: BookOpenText, tone: "from-amber-500 to-orange-500" },
   { href: "/radicals", title: "214 bộ thủ", text: "Gốc rễ của chữ Hán", icon: Shapes, tone: "from-emerald-500 to-teal-500" },
   { href: "/search", title: "Tra cứu", text: "Kanji, kana, romaji, tiếng Việt", icon: Search, tone: "from-slate-500 to-slate-700" },

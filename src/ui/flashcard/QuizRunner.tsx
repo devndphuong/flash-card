@@ -6,6 +6,7 @@ import { recordStudyAnswer } from "@/lib/progress";
 import { type QuizMode, type QuizQuestion, buildQuiz, isTypedAnswerCorrect, readingOf, scoreQuiz } from "@/lib/quiz";
 import { speakJapanese, speechText } from "@/lib/speech";
 import { today } from "@/lib/srs";
+import { type SavedQuiz, isSavedQuiz, readSession, restoreQuestions, saveQuestions, writeSession } from "@/lib/savedSession";
 import { useProgress, useSettings } from "../common/hooks";
 import { Button, EmptyState, Panel, ProgressBar, ProgressRing, cx } from "../common/ui";
 import { SpeakButton } from "../study/FlashcardFace";
@@ -19,6 +20,8 @@ interface Phase {
   name: "playing" | "done";
   questions: QuizQuestion[];
   answers: Answer[];
+  /** Answer to the current question, before "next" is pressed. */
+  pending?: Answer | null;
 }
 
 interface Props {
@@ -26,6 +29,8 @@ interface Props {
   mode: QuizMode;
   /** Number of questions; 0 means every card. */
   count: number;
+  /** Saves the quiz under this key so it resumes after leaving the page. */
+  storageKey?: string;
 }
 
 const start = (cards: Flashcard[], mode: QuizMode, count: number): Phase => ({
@@ -35,9 +40,22 @@ const start = (cards: Flashcard[], mode: QuizMode, count: number): Phase => ({
 });
 
 /** Multiple choice (both directions), typing the reading, and listening. Every answer updates progress. */
-const QuizRunner: React.FC<Props> = ({ cards, mode, count }) => {
-  const [phase, setPhase] = useState<Phase>(() => start(cards, mode, count));
+const restore = (key: string | undefined, cards: Flashcard[]): Phase | null => {
+  const saved = key ? readSession(key, isSavedQuiz) : null;
+  if (!saved) return null;
+  const questions = restoreQuestions(saved.questions, cards);
+  if (!questions || questions.length === 0 || saved.answers.length > questions.length) return null;
+  return { name: saved.name, questions, answers: saved.answers, pending: saved.pending ?? null };
+};
+
+const QuizRunner: React.FC<Props> = ({ cards, mode, count, storageKey }) => {
+  const [phase, setPhase] = useState<Phase>(() => restore(storageKey, cards) ?? start(cards, mode, count));
   const [, updateProgress] = useProgress();
+  useEffect(() => {
+    if (!storageKey || phase.questions.length === 0) return;
+    const saved: SavedQuiz = { name: phase.name, questions: saveQuestions(phase.questions), answers: phase.answers, pending: phase.pending ?? null };
+    writeSession(storageKey, saved);
+  }, [storageKey, phase]);
 
   if (phase.questions.length === 0) {
     return (
@@ -100,10 +118,14 @@ const QuizRunner: React.FC<Props> = ({ cards, mode, count }) => {
       number={current + 1}
       total={questions.length}
       mode={mode}
-      onAnswered={(answer) => updateProgress((p) => recordStudyAnswer(p, questions[current].card.uniqueId, answer.correct, today()))}
+      pending={phase.pending ?? null}
+      onAnswered={(answer) => {
+        updateProgress((p) => recordStudyAnswer(p, questions[current].card.uniqueId, answer.correct, today()));
+        setPhase((p) => ({ ...p, pending: answer }));
+      }}
       onNext={(answer) => {
         const next = [...answers, answer];
-        setPhase({ name: next.length >= questions.length ? "done" : "playing", questions, answers: next });
+        setPhase({ name: next.length >= questions.length ? "done" : "playing", questions, answers: next, pending: null });
       }}
     />
   );
@@ -114,13 +136,14 @@ interface QuestionProps {
   number: number;
   total: number;
   mode: QuizMode;
+  pending: Answer | null;
   onAnswered: (answer: Answer) => void;
   onNext: (answer: Answer) => void;
 }
 
-const QuestionView: React.FC<QuestionProps> = ({ question, number, total, mode, onAnswered, onNext }) => {
-  const [answer, setAnswer] = useState<Answer | null>(null);
-  const [typed, setTyped] = useState("");
+const QuestionView: React.FC<QuestionProps> = ({ question, number, total, mode, pending, onAnswered, onNext }) => {
+  const [answer, setAnswer] = useState<Answer | null>(pending);
+  const [typed, setTyped] = useState(pending && mode === "typing" ? pending.given : "");
   const nextRef = useRef<HTMLButtonElement>(null);
   const { card } = question;
   const say = () => speakJapanese(speechText(card));

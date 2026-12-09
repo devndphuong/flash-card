@@ -16,6 +16,7 @@ import { type GradingMode, keyToCommand } from "@/lib/shortcuts";
 import type { VisibleFields } from "@/lib/storage";
 import { loadExamples } from "@/lib/dataClient";
 import { speakJapanese, speechText } from "@/lib/speech";
+import { isSavedStudy, readSession, restoreStudy, saveStudy, writeSession } from "@/lib/savedSession";
 import { useProgress, useSettings } from "../common/hooks";
 import { Badge, Button, EmptyState, Kbd, Panel, ProgressBar, cx } from "../common/ui";
 import FlashcardFace, { SpeakButton } from "./FlashcardFace";
@@ -28,6 +29,8 @@ interface Props {
   wordClassName?: string;
   grading?: GradingMode;
   emptyMessage?: React.ReactNode;
+  /** Saves the round under this key so it resumes after leaving the page. */
+  storageKey?: string;
 }
 
 interface UndoSnapshot {
@@ -75,11 +78,16 @@ const StudySession: React.FC<Props> = ({
   wordClassName = "text-5xl sm:text-7xl",
   grading = "binary",
   emptyMessage,
+  storageKey,
 }) => {
-  const [state, dispatch] = useReducer(sessionReducer, deck, createSession);
+  const [restored] = useState(() => (storageKey ? restoreStudy(readSession(storageKey, isSavedStudy), deck) : null));
+  const [state, dispatch] = useReducer(sessionReducer, deck, (d) => restored ?? createSession(d));
   const [progress, updateProgress] = useProgress();
   const [settings] = useSettings();
-  const [japaneseFirst, setJapaneseFirst] = useState(true);
+  const [japaneseFirst, setJapaneseFirst] = useState(restored?.japaneseFirst ?? true);
+  useEffect(() => {
+    if (storageKey && deck.length > 0) writeSession(storageKey, saveStudy(state, japaneseFirst));
+  }, [storageKey, state, japaneseFirst, deck.length]);
   const [showKnownList, setShowKnownList] = useState(false);
   const [showUnknownList, setShowUnknownList] = useState(true);
 

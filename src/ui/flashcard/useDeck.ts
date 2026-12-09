@@ -33,7 +33,8 @@ export async function cardsForIds(ids: string[]): Promise<Flashcard[]> {
 
 export function dueIds(store: ProgressStore, day: string): string[] {
   return Object.entries(store.cards)
-    .filter(([, s]) => isDue(s, day))
+    // Grammar points share the progress store but are reviewed on the grammar page, not as flashcards.
+    .filter(([id, s]) => !id.startsWith("grammar:") && isDue(s, day))
     .sort((a, b) => a[1].due.localeCompare(b[1].due))
     .map(([id]) => id);
 }
