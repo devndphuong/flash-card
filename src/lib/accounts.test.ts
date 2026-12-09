@@ -7,6 +7,8 @@ import {
   canChangeRole,
   canChangeStatus,
   canDelete,
+  creatableRoles,
+  generatePassword,
   filterUsers,
   passwordProblem,
   passwordStrength,
@@ -89,5 +91,25 @@ describe("user list", () => {
   it("rejects malformed rows", () => {
     expect(toProfile({ id: "x", role: "owner" })).toBeNull();
     expect(toProfile(null)).toBeNull();
+  });
+});
+
+describe("admin-created accounts", () => {
+  it("generated passwords always pass the rules", () => {
+    fc.assert(
+      fc.property(fc.infiniteStream(fc.double({ min: 0, max: 0.999999, noNaN: true })), (stream) => {
+        const it = stream[Symbol.iterator]();
+        const p = generatePassword(() => it.next().value as number);
+        expect(p).toHaveLength(12);
+        expect(passwordProblem(p)).toBeNull();
+      }),
+    );
+  });
+  it("only a super admin can create admins", () => {
+    const base: Profile = { id: "a", email: "", displayName: "", role: "super_admin", status: "active" };
+    expect(creatableRoles(base)).toEqual(["user", "admin"]);
+    expect(creatableRoles({ ...base, role: "admin" })).toEqual(["user"]);
+    expect(creatableRoles({ ...base, role: "user" })).toEqual([]);
+    expect(creatableRoles({ ...base, status: "disabled" })).toEqual([]);
   });
 });

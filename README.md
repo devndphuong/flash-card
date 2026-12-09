@@ -22,7 +22,7 @@ npm run build
 | `/flashcard` | **Mọi chế độ học trong một chỗ.** Chọn bộ thẻ (giáo trình nhiều bài, bảng chữ cái, JLPT N5–N1, Kanji, thẻ đến hạn, sổ từ khó) và chế độ: Lật thẻ, Ôn SRS, Trắc nghiệm, Gõ đáp án, Nghe, Viết Kanji. Đường dẫn dạng `/flashcard?deck=lesson:1,2&mode=quiz` chia sẻ được |
 | `/grammar` | **Ngữ pháp theo bài**: N5 = bài 1–25, N4 = bài 26–50 (khoảng 200 mẫu, 100 đoạn hội thoại tự soạn trong `src/data/grammarN5.ts`, `grammarN4.ts`). Chọn một hay nhiều bài (có nút “Chọn các bài đã học”), rồi học bằng 4 cách: bưu thiếp mẫu câu (đánh dấu đã thuộc), nghe hội thoại kiểu playlist (tốc độ, che chữ, tự chuyển, lặp lại), shadowing (nghe một câu, nói theo trong khoảng lặng, ghi âm để nghe lại) và kiểm tra điền vào chỗ trống |
 | `/account` | Đăng ký, đăng nhập bằng email + mật khẩu (hoặc link qua email), quên/đổi mật khẩu, đổi tên hiển thị, đồng bộ tiến độ lên mây. Cần cấu hình Supabase (xem bên dưới) |
-| `/admin` | Quản lý tài khoản (chỉ Admin và Super Admin): thống kê, tìm kiếm, lọc, cấp/bỏ quyền Admin, khoá/mở khoá, xoá tài khoản |
+| `/admin` | Quản lý tài khoản (chỉ Admin và Super Admin): thống kê, tìm kiếm, lọc, **tạo tài khoản dùng được ngay (không gửi email)**, sửa tên/email/mật khẩu, cấp/bỏ quyền Admin, khoá/mở khoá, xoá tài khoản |
 | `/kanji` | 2.400+ Kanji: âm Hán Việt, On/Kun, nghĩa, số nét, thứ tự nét (hoạt hình), tập viết, các từ chứa chữ đó |
 | `/radicals` | 214 bộ thủ Khang Hy theo số nét, tên Hán Việt, nghĩa và các Kanji thuộc bộ |
 | `/search` | Tra từ trong giáo trình + JLPT và Kanji bằng Kanji, kana, romaji (tự đổi `taberu` → たべる) hoặc tiếng Việt |
@@ -92,8 +92,8 @@ Khi đăng nhập, tiến độ trên máy và trên mây được gộp (mỗi 
 
 | Vai trò | Ai | Quyền |
 |---|---|---|
-| Super Admin | Tài khoản **đầu tiên** đăng ký trên trang | Mọi quyền: cấp/bỏ quyền Admin, khoá, mở khoá, xoá tài khoản. Không ai đổi, khoá hay xoá được Super Admin |
-| Admin | Do Super Admin cấp | Xem mọi tài khoản, khoá và mở khoá người học |
+| Super Admin | Tài khoản **đầu tiên** đăng ký trên trang | Mọi quyền: tạo tài khoản (kể cả Admin), sửa, cấp/bỏ quyền Admin, khoá, mở khoá, xoá tài khoản. Không ai đổi, khoá hay xoá được Super Admin |
+| Admin | Do Super Admin cấp | Xem mọi tài khoản; tạo, sửa, khoá và mở khoá người học |
 | Người học | Mọi tài khoản đăng ký sau | Học và đồng bộ tiến độ của mình |
 
 Quyền được kiểm tra ngay trong cơ sở dữ liệu (RLS và các hàm `admin_*`), không chỉ ở giao diện. Tài khoản bị khoá vẫn đăng nhập và học trên máy được nhưng không lưu lên mây. Nếu bật *Confirm email* trong Supabase (khuyên dùng), người đăng ký phải bấm link xác nhận trong email trước khi đăng nhập.
