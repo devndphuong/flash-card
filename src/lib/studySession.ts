@@ -10,7 +10,9 @@ import { fisherYatesShuffle } from "@/utils/handle";
  *  - a card is never both known and unknown;
  *  - `0 <= pos <= order.length`, and `history.length === pos`;
  *  - "prev" undoes exactly the last mark, restoring the card's earlier status;
- *  - shuffle permutes the cards currently being studied and nothing else.
+ *  - shuffle permutes the cards currently being studied and nothing else;
+ *  - shuffling or restarting a round never loses the known / not-yet status
+ *    of cards outside that round (e.g. after "Học lại từ chưa thuộc").
  */
 
 export type CardStatus = "known" | "unknown";
@@ -92,6 +94,12 @@ export function shuffleOrder(order: number[], random: () => number = Math.random
   return next;
 }
 
+/** Status without the cards of the current round, which are about to be studied again. */
+function statusOutsideRound(state: SessionState): Record<string, CardStatus> {
+  const inRound = new Set(state.order.map((i) => (state.deck[i] ? cardId(state.deck[i]) : "")));
+  return Object.fromEntries(Object.entries(state.status).filter(([id]) => !inRound.has(id)));
+}
+
 export function sessionReducer(state: SessionState, action: SessionAction): SessionState {
   switch (action.type) {
     case "setDeck":
@@ -139,7 +147,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
         order: shuffleOrder(state.order, action.random),
         pos: 0,
         flipped: false,
-        status: {},
+        // Keep every answer: a reshuffled round re-marks its cards as they come up again.
         history: [],
       };
 
@@ -149,7 +157,7 @@ export function sessionReducer(state: SessionState, action: SessionAction): Sess
         pos: 0,
         flipped: false,
         history: [],
-        status: action.keepProgress ? state.status : {},
+        status: action.keepProgress ? state.status : statusOutsideRound(state),
       };
 
     case "relearn": {

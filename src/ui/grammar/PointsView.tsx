@@ -1,14 +1,14 @@
 "use client";
-import React, { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Headphones, RotateCcw, Volume2 } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, Eye, EyeOff, GalleryHorizontal, Headphones, LayoutGrid, List, MessagesSquare, RotateCcw, Volume2 } from "lucide-react";
 import type { GrammarPoint } from "@/data/grammar";
-import { grammarProgressId, lessonOf, plainText } from "@/lib/grammar";
+import { dialogueUses, grammarProgressId, lessonOf, plainText } from "@/lib/grammar";
 import { recordStudyAnswer } from "@/lib/progress";
-import { canSpeak, speakJapanese, stopSpeaking } from "@/lib/speech";
+import { canSpeak, speakJapanese, speakLines, stopSpeaking } from "@/lib/speech";
 import { isLearned, today } from "@/lib/srs";
-import { useProgress, useSettings } from "../common/hooks";
-import { Button, cx } from "../common/ui";
-import { MarkedText } from "./shared";
+import { useProgress, useSavedState, useSettings } from "../common/hooks";
+import { Button, Panel, Segmented, cx } from "../common/ui";
+import { Avatar, MarkedText, PITCH } from "./shared";
 
 const Stamp: React.FC<{ level: number; lesson: number }> = ({ level, lesson }) => (
   <div className="postcard-stamp shrink-0 rotate-3" aria-hidden>
@@ -43,8 +43,139 @@ interface Props {
   onListenLesson: (lesson: number) => void;
 }
 
+type Mode = "card" | "list" | "grid";
+const isMode = (v: unknown): v is Mode => v === "card" || v === "list" || v === "grid";
+
+/** All points of the chosen lessons at a glance, grouped by lesson, as a list or a grid. */
+const Overview: React.FC<{ points: GrammarPoint[]; mode: "list" | "grid"; isDone: (p: GrammarPoint) => boolean; onOpen: (i: number) => void }> = ({
+  points,
+  mode,
+  isDone,
+  onOpen,
+}) => {
+  const groups = useMemo(() => {
+    const map = new Map<number, { point: GrammarPoint; index: number }[]>();
+    points.forEach((point, index) => map.set(point.lesson, [...(map.get(point.lesson) ?? []), { point, index }]));
+    return [...map.entries()];
+  }, [points]);
+
+  return (
+    <div className="space-y-5">
+      {groups.map(([n, items]) => {
+        const done = items.filter((x) => isDone(x.point)).length;
+        return (
+          <section key={n} aria-labelledby={`lesson-${n}`}>
+            <div className="mb-2 flex items-baseline gap-2 px-1">
+              <h3 id={`lesson-${n}`} className="font-bold">
+                Bài {n} <span className="font-normal text-muted">· {lessonOf(n)?.title}</span>
+              </h3>
+              <span className="ml-auto shrink-0 text-xs text-muted">
+                {done}/{items.length} đã thuộc
+              </span>
+            </div>
+            {mode === "list" ? (
+              <Panel className="divide-y divide-line overflow-hidden p-0">
+                {items.map(({ point, index }, k) => (
+                  <button
+                    key={point.id}
+                    type="button"
+                    onClick={() => onOpen(index)}
+                    className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-surface-2 cursor-pointer"
+                  >
+                    <span className="w-6 shrink-0 text-xs text-muted tabular-nums">{k + 1}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-jp font-semibold">{point.pattern}</span>
+                      <span className="block text-sm text-muted">{point.meaning}</span>
+                    </span>
+                    <span className="hidden max-w-[40%] truncate font-jp text-sm text-muted sm:block">{plainText(point.example.ja)}</span>
+                    {isDone(point) ? <CheckCircle2 className="size-5 shrink-0 text-good" aria-label="Đã thuộc" /> : <span className="size-5 shrink-0" />}
+                  </button>
+                ))}
+              </Panel>
+            ) : (
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                {items.map(({ point, index }) => (
+                  <button
+                    key={point.id}
+                    type="button"
+                    onClick={() => onOpen(index)}
+                    className={cx(
+                      "relative flex min-h-28 flex-col rounded-2xl border-2 bg-surface p-3 text-left transition hover:-translate-y-0.5 hover:border-brand hover:shadow-card active:scale-[0.98] cursor-pointer",
+                      isDone(point) ? "border-good/40" : "border-line",
+                    )}
+                  >
+                    {isDone(point) && <CheckCircle2 className="absolute right-2 top-2 size-4 text-good" aria-label="Đã thuộc" />}
+                    <span className="pr-5 font-jp text-base font-bold leading-snug break-words">{point.pattern}</span>
+                    <span className="mt-1 text-xs text-muted">{point.meaning}</span>
+                    <span className="mt-auto pt-2 font-jp text-[11px] text-muted line-clamp-1">{point.form}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+};
+
+/** Lines of the lesson dialogues where this point is used. */
+const InDialogue: React.FC<{ point: GrammarPoint; speech: boolean; onListenLesson: (lesson: number) => void }> = ({ point, speech, onListenLesson }) => {
+  const uses = useMemo(() => dialogueUses(point), [point]);
+  return (
+    <div className="mt-5 border-t border-dashed postcard-divider pt-4">
+      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide postcard-muted">
+        <MessagesSquare className="size-4" /> Trong hội thoại
+      </div>
+      {uses.length === 0 ? (
+        <p className="mt-2 text-sm postcard-muted">Mẫu này chưa có trong hội thoại của bài.</p>
+      ) : (
+        <div className="mt-2 space-y-3">
+          {uses.map(({ dialogue, lines, focus }) => (
+            <div key={dialogue.id} className="space-y-1.5">
+              {lines.map((line, k) => (
+                <div key={k} className={cx("flex items-start gap-2", line.who === "B" && "flex-row-reverse text-right")}>
+                  <Avatar who={line.who} name={line.who === "A" ? dialogue.cast[0] : dialogue.cast[1]} className="size-7 text-xs" />
+                  <p
+                    className={cx(
+                      "min-w-0 rounded-2xl px-3 py-1.5 font-jp text-sm leading-relaxed",
+                      line.who === "A" ? "rounded-tl-sm bg-orange-500/10" : "rounded-tr-sm bg-sky-500/10",
+                      k !== focus && "opacity-75",
+                    )}
+                  >
+                    <MarkedText source={line.ja} markClassName="postcard-mark" />
+                    <span className="block font-sans text-xs postcard-muted">{line.vi}</span>
+                  </p>
+                </div>
+              ))}
+              {speech && (
+                <button
+                  type="button"
+                  onClick={() => speakLines(lines.map((l) => ({ text: plainText(l.ja), pitch: PITCH[l.who] })), {})}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--airmail-blue)] hover:underline cursor-pointer"
+                >
+                  <Volume2 className="size-3.5" /> Nghe đoạn này · {dialogue.title}
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={() => onListenLesson(point.lesson)}
+        className="mt-4 inline-flex items-center gap-2 rounded-xl border postcard-divider px-3 py-2 text-sm font-medium transition hover:border-[var(--airmail-blue)] hover:text-[var(--airmail-blue)] cursor-pointer"
+      >
+        <Headphones className="size-4" />
+        Nghe cả hội thoại bài {point.lesson}
+      </button>
+    </div>
+  );
+};
+
 /** One postcard per grammar point: the pattern on the left, its example on the right. */
 const PointsView: React.FC<Props> = ({ points, index, onIndex, onListenLesson }) => {
+  const [mode, setMode] = useSavedState<Mode>("grammar:pointsMode", () => "card", isMode);
   const [store, setStore] = useProgress();
   const [settings] = useSettings();
   const [fresh, setFresh] = useState<string | null>(null);
@@ -82,7 +213,7 @@ const PointsView: React.FC<Props> = ({ points, index, onIndex, onListenLesson })
   useEffect(() => {
     keys.current = (e) => {
       const t = e.target as HTMLElement | null;
-      if (e.metaKey || e.ctrlKey || e.altKey || t?.closest("input, textarea, select, [contenteditable]")) return;
+      if (mode !== "card" || e.metaKey || e.ctrlKey || e.altKey || t?.closest("input, textarea, select, [contenteditable]")) return;
       if (e.key === "ArrowRight") go(i + 1);
       else if (e.key === "ArrowLeft") go(i - 1);
       else if ((e.key === " " && !t?.closest("button")) || e.key === "v" || e.key === "V") {
@@ -97,8 +228,47 @@ const PointsView: React.FC<Props> = ({ points, index, onIndex, onListenLesson })
     return () => window.removeEventListener("keydown", handler);
   }, []);
 
+  const switcher = (
+    <Segmented
+      label="Cách xem"
+      value={mode}
+      onChange={(m) => {
+        stopSpeaking();
+        setMode(m);
+      }}
+      options={[
+        { value: "card", label: <span className="inline-flex items-center gap-1.5"><GalleryHorizontal className="size-4" /> Thẻ</span> },
+        { value: "list", label: <span className="inline-flex items-center gap-1.5"><List className="size-4" /> Danh sách</span> },
+        { value: "grid", label: <span className="inline-flex items-center gap-1.5"><LayoutGrid className="size-4" /> Lưới</span> },
+      ]}
+    />
+  );
+
+  if (mode !== "card")
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-3">
+          {switcher}
+          <span className="ml-auto text-sm text-muted">
+            {points.length} mẫu · <b className="text-good">{learnedCount}</b> đã thuộc
+          </span>
+        </div>
+        <Overview
+          points={points}
+          mode={mode}
+          isDone={(p) => isLearned(store.cards[grammarProgressId(p)])}
+          onOpen={(k) => {
+            onIndex(k);
+            setMode("card");
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+        />
+      </div>
+    );
+
   return (
     <div className="space-y-4">
+      {switcher}
       <div className="flex items-center gap-3 text-sm text-muted">
         <span>
           Mẫu <b className="text-fg">{i + 1}</b>/{points.length}
@@ -154,16 +324,7 @@ const PointsView: React.FC<Props> = ({ points, index, onIndex, onListenLesson })
               {showMeaning ? <span className="animate-fade-in">{point.example.vi}</span> : <span className="italic">Xem nghĩa</span>}
             </button>
 
-            <div className="mt-auto pt-6">
-              <button
-                type="button"
-                onClick={() => onListenLesson(point.lesson)}
-                className="inline-flex items-center gap-2 rounded-xl border postcard-divider px-3 py-2 text-sm font-medium transition hover:border-[var(--airmail-blue)] hover:text-[var(--airmail-blue)] cursor-pointer"
-              >
-                <Headphones className="size-4" />
-                Nghe hội thoại bài {point.lesson}
-              </button>
-            </div>
+            <InDialogue point={point} speech={speech} onListenLesson={onListenLesson} />
           </section>
         </div>
       </article>

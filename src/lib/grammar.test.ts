@@ -128,3 +128,35 @@ describe("saved sessions", () => {
     );
   });
 });
+
+describe("mixed dialogues", () => {
+  const lessonsArb = fc.uniqueArray(fc.integer({ min: 1, max: 50 }), { minLength: 1, maxLength: 8 });
+  it("only uses lines from the chosen lessons, besides greeting and goodbye", async () => {
+    const { mixDialogue, dialoguesOf } = await import("./grammar");
+    fc.assert(
+      fc.property(lessonsArb, fc.integer(), (lessons, seed) => {
+        const d = mixDialogue(lessons, seed);
+        if (!d) return;
+        const allowed = new Set(dialoguesOf(lessons).flatMap((x) => x.lines.map((l) => l.ja)));
+        const middle = d.lines.slice(2, -2);
+        expect(middle.length).toBeGreaterThanOrEqual(2);
+        for (const line of middle) expect(allowed.has(line.ja)).toBe(true);
+      }),
+    );
+  });
+  it("is the same for the same seed and covers every chosen lesson when few are chosen", async () => {
+    const { mixDialogue, exchangesOf } = await import("./grammar");
+    fc.assert(
+      fc.property(fc.uniqueArray(fc.integer({ min: 1, max: 50 }), { minLength: 1, maxLength: 4 }), fc.integer(), (lessons, seed) => {
+        expect(mixDialogue(lessons, seed)).toEqual(mixDialogue(lessons, seed));
+        const d = mixDialogue(lessons, seed);
+        if (!d) return;
+        const text = new Set(d.lines.map((l) => l.ja));
+        for (const n of lessons) {
+          const ex = exchangesOf(n);
+          if (ex.length) expect(ex.some((e) => e.lines.every((l) => text.has(l.ja)))).toBe(true);
+        }
+      }),
+    );
+  });
+});

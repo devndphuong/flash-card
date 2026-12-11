@@ -1,8 +1,8 @@
 "use client";
 import React, { useEffect, useRef, useState } from "react";
-import { CheckCircle2, EyeOff, Languages, ListMusic, Pause, Play, Repeat, SkipBack, SkipForward, Volume2 } from "lucide-react";
+import { CheckCircle2, EyeOff, Languages, ListMusic, Pause, Play, Repeat, SkipBack, SkipForward, Volume2, Shuffle } from "lucide-react";
 import type { Dialogue } from "@/data/grammar";
-import { lessonOf } from "@/lib/grammar";
+import { lessonOf, isMixedDialogue } from "@/lib/grammar";
 import { isRecord } from "@/lib/storage";
 import { canSpeak, speakLines, stopSpeaking } from "@/lib/speech";
 import { today } from "@/lib/srs";
@@ -89,7 +89,7 @@ const ListenView: React.FC<Props> = ({ dialogues, focusId }) => {
           setPlaying(false);
           return;
         }
-        setStudy((s) => ({ ...s, listened: { ...s.listened, [target.id]: today() } }));
+        if (!isMixedDialogue(target.id)) setStudy((s) => ({ ...s, listened: { ...s.listened, [target.id]: today() } }));
         const { prefs: p, index: at, dialogues: list } = latest.current;
         if (p.repeat) {
           window.setTimeout(() => play(target), 900);
@@ -146,6 +146,7 @@ const ListenView: React.FC<Props> = ({ dialogues, focusId }) => {
   if (!dialogue) return null;
   const [nameA, nameB] = dialogue.cast;
   const listenedCount = dialogues.filter((d) => study.listened[d.id]).length;
+  const lessonDialogues = dialogues.filter((d) => !isMixedDialogue(d.id)).length;
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
@@ -155,7 +156,8 @@ const ListenView: React.FC<Props> = ({ dialogues, focusId }) => {
           <div className="flex items-center gap-3 bg-gradient-to-r from-brand to-indigo-500 px-4 py-3 text-white">
             <div className="min-w-0 flex-1">
               <p className="text-xs opacity-85">
-                Bài {dialogue.lesson} · {lessonOf(dialogue.lesson)?.title} · Đoạn {index + 1}/{dialogues.length}
+                {isMixedDialogue(dialogue.id) ? "Tự tạo từ các bài đã chọn" : `Bài ${dialogue.lesson} · ${lessonOf(dialogue.lesson)?.title}`} · Đoạn {index + 1}/
+                {dialogues.length}
               </p>
               <h2 className="truncate text-lg font-bold">{dialogue.title}</h2>
             </div>
@@ -269,7 +271,7 @@ const ListenView: React.FC<Props> = ({ dialogues, focusId }) => {
         <div className="flex items-center justify-between px-2 py-1.5">
           <span className="text-sm font-semibold">Danh sách</span>
           <Badge tone="good">
-            <Volume2 className="size-3" /> {listenedCount}/{dialogues.length} đã nghe
+            <Volume2 className="size-3" /> {listenedCount}/{lessonDialogues} đã nghe
           </Badge>
         </div>
         <ol className="max-h-72 space-y-0.5 overflow-y-auto scrollbar-thin lg:max-h-[60vh]">
@@ -284,7 +286,13 @@ const ListenView: React.FC<Props> = ({ dialogues, focusId }) => {
                   i === index ? "bg-brand-soft text-brand" : "hover:bg-surface-2",
                 )}
               >
-                <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-surface-2 text-xs font-semibold text-muted">{d.lesson}</span>
+                {isMixedDialogue(d.id) ? (
+                  <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand text-white" title="Hội thoại tự tạo">
+                    <Shuffle className="size-3.5" />
+                  </span>
+                ) : (
+                  <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-surface-2 text-xs font-semibold text-muted">{d.lesson}</span>
+                )}
                 <span className="min-w-0 flex-1 truncate">{d.title}</span>
                 {study.listened[d.id] && <CheckCircle2 className="size-4 shrink-0 text-good" aria-label="Đã nghe" />}
               </button>

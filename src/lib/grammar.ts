@@ -1,4 +1,4 @@
-import { GRAMMAR_LESSONS, type Dialogue, type GrammarLesson, type GrammarPoint } from "@/data/grammar";
+import { DEFAULT_CAST, GRAMMAR_LESSONS, type Dialogue, type DialogueLine, type GrammarLesson, type GrammarPoint } from "@/data/grammar";
 import { isRecord, readJSON, writeJSON } from "./storage";
 import { isDay } from "./srs";
 
@@ -49,6 +49,173 @@ export const dialoguesOf = (lessons: number[]): Dialogue[] =>
   lessons.flatMap((n) => lessonOf(n)?.dialogues ?? []);
 
 /** Rough time a speech engine takes to read a sentence, used for the shadowing pause. */
+/** The grammar parts marked in a sentence, e.g. ["は", "です"]. */
+export const markedParts = (source: string): string[] => parseMarked(source).filter((s) => s.mark).map((s) => s.text);
+
+/** A few lines from the lesson dialogues where a grammar point is used, with the line before or after for context. */
+export interface PointInDialogue {
+  dialogue: Dialogue;
+  lines: DialogueLine[];
+  /** Index in `lines` of the line that uses the point. */
+  focus: number;
+}
+
+export function dialogueUses(point: GrammarPoint, max = 2): PointInDialogue[] {
+  const wanted = new Set(markedParts(point.example.ja));
+  const out: PointInDialogue[] = [];
+  for (const dialogue of lessonOf(point.lesson)?.dialogues ?? []) {
+    const at = dialogue.lines.findIndex((l) => markedParts(l.ja).some((m) => wanted.has(m)));
+    if (at < 0) continue;
+    // A question gets its answer; an answer gets the question before it.
+    const start = at > 0 && !/[か？?]\s*[。]?\s*$/.test(plainText(dialogue.lines[at].ja).trim()) ? at - 1 : at;
+    const lines = dialogue.lines.slice(start, Math.min(start + 2, dialogue.lines.length));
+    out.push({ dialogue, lines, focus: at - start });
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/* ---------- Mixed dialogues ---------- */
+
+/** Small deterministic random generator, so a mixed dialogue can be rebuilt from its seed. */
+export function seededRandom(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** A question and its answer (plus the reply when the answer asks back), from one lesson's dialogues. */
+export interface Exchange {
+  lesson: number;
+  lines: DialogueLine[];
+}
+
+const isQuestion = (ja: string) => /[か？?]\s*[。]?\s*$/.test(plainText(ja).trim());
+const hasGrammar = (ja: string) => parseMarked(ja).some((s) => s.mark);
+/** Lines that only make sense right after something else was said. */
+const leansOnContext = (ja: string) => {
+  const t = plainText(ja).trim();
+  // "天気は？" and similar follow-ups need the earlier topic.
+  if (/は[？?]$/.test(t) && t.length <= 12) return true;
+  return /^(それが|そうですか|そうですね|じゃ|では|でも|で、|ええ|はい|いいえ|あ、|え、|じゃあ|いいですね|ほかに|どこでなくした)/.test(t);
+};
+
+/**
+ * Self-contained question-and-answer exchanges from one lesson's dialogues, so
+ * exchanges from different lessons can follow each other in a new conversation.
+ */
+export function exchangesOf(lesson: number): Exchange[] {
+  const out: Exchange[] = [];
+  for (const d of lessonOf(lesson)?.dialogues ?? []) {
+    // Only the usual two speakers, so names stay right when exchanges are mixed.
+    if (d.cast[0] !== DEFAULT_CAST[0] || d.cast[1] !== DEFAULT_CAST[1]) continue;
+    for (let i = 0; i + 1 < d.lines.length; i++) {
+      const q = d.lines[i];
+      const a = d.lines[i + 1];
+      if (q.who === a.who || !isQuestion(q.ja) || leansOnContext(q.ja)) continue;
+      const lines = [q, a];
+      // An answer that asks back gets its reply too.
+      if (isQuestion(a.ja)) {
+        const reply = d.lines[i + 2];
+        if (!reply || reply.who !== q.who || isQuestion(reply.ja)) continue;
+        lines.push(reply);
+      }
+      if (!lines.some((l) => hasGrammar(l.ja))) continue;
+      out.push({ lesson, lines });
+      i += lines.length - 1; // exchanges never share a line
+    }
+  }
+  return out;
+}
+
+const OPENERS: [DialogueLine, DialogueLine][] = [
+  [
+    { who: "A", ja: "マイさん、こんにちは。", vi: "Chào Mai." },
+    { who: "B", ja: "あ、田中さん、こんにちは。", vi: "A, chào anh Tanaka." },
+  ],
+  [
+    { who: "B", ja: "田中さん、おはようございます。", vi: "Anh Tanaka, chào buổi sáng." },
+    { who: "A", ja: "おはようございます、マイさん。", vi: "Chào buổi sáng, Mai." },
+  ],
+  [
+    { who: "A", ja: "こんばんは、マイさん。", vi: "Chào buổi tối, Mai." },
+    { who: "B", ja: "こんばんは。", vi: "Chào anh." },
+  ],
+];
+const CLOSERS: [DialogueLine, DialogueLine][] = [
+  [
+    { who: "A", ja: "じゃ、また。", vi: "Vậy hẹn gặp lại nhé." },
+    { who: "B", ja: "はい、また。", vi: "Vâng, hẹn gặp lại." },
+  ],
+  [
+    { who: "B", ja: "じゃ、また あした。", vi: "Vậy mai gặp lại nhé." },
+    { who: "A", ja: "ええ、また あした。", vi: "Ừ, mai gặp lại." },
+  ],
+  [
+    { who: "A", ja: "ありがとうございました。", vi: "Cảm ơn bạn nhé." },
+    { who: "B", ja: "いいえ。じゃ、また。", vi: "Không có gì. Hẹn gặp lại." },
+  ],
+];
+
+export const MIX_PREFIX = "mix-";
+export const isMixedDialogue = (id: string) => id.startsWith(MIX_PREFIX);
+
+/**
+ * A new conversation between the same two people, built only from the chosen
+ * lessons: a greeting, question-and-answer exchanges from every chosen lesson
+ * (in lesson order, at most `maxExchanges`), then a goodbye.
+ */
+export function mixDialogue(lessons: number[], seed: number, maxExchanges = 6): Dialogue | null {
+  const random = seededRandom(seed);
+  const pick = <T,>(items: T[]): T => items[Math.floor(random() * items.length) % items.length];
+  const shuffle = <T,>(items: T[]): T[] => {
+    const a = [...items];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1)) % (i + 1);
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  const pools = new Map(lessons.map((n) => [n, shuffle(exchangesOf(n))] as const));
+  const usable = lessons.filter((n) => (pools.get(n)?.length ?? 0) > 0);
+  if (usable.length === 0) return null;
+
+  // Spread the exchanges over the lessons: every lesson once (or a random few if there are many), then more.
+  const chosen: Exchange[] = [];
+  const order = usable.length > maxExchanges ? shuffle(usable).slice(0, maxExchanges) : usable;
+  let round = 0;
+  while (chosen.length < maxExchanges) {
+    let added = false;
+    for (const n of order) {
+      const ex = pools.get(n)![round];
+      if (ex && chosen.length < maxExchanges) {
+        chosen.push(ex);
+        added = true;
+      }
+    }
+    if (!added) break;
+    round++;
+  }
+  chosen.sort((x, y) => x.lesson - y.lesson);
+
+  const lines: DialogueLine[] = [...pick(OPENERS)];
+  for (const ex of chosen) lines.push(...ex.lines);
+  lines.push(...pick(CLOSERS));
+  const sorted = [...lessons].sort((a, b) => a - b);
+  return {
+    id: `${MIX_PREFIX}${seed}`,
+    lesson: sorted[0],
+    title: `Hội thoại tổng hợp ${sorted.length > 1 ? `bài ${sorted.join(", ")}` : `bài ${sorted[0]}`}`,
+    cast: [...DEFAULT_CAST] as [string, string],
+    lines,
+  };
+}
+
 export function estimateSpeechMs(text: string, rate = 1): number {
   const chars = [...plainText(text).replace(/[、。！？「」…・\s]/g, "")].length;
   // About 7 morae per second at normal rate; kanji usually stand for two.
