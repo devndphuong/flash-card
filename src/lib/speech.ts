@@ -1,4 +1,10 @@
 /** Japanese text-to-speech using the browser's built-in voices. */
+import { type Role, loadVoicePrefs, resolveVoice } from "./voices";
+
+/** The voice and pitch for a role, from the learner's choice or the best voice on this device. */
+function voiceFor(role: Role) {
+  return resolveVoice(window.speechSynthesis.getVoices(), loadVoicePrefs(), role);
+}
 
 export const canSpeak = (): boolean =>
   typeof window !== "undefined" && "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
@@ -11,8 +17,9 @@ export function speakJapanese(text: string, queue = false): void {
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = "ja-JP";
   utterance.rate = 0.9;
-  const voice = synth.getVoices().find((v) => v.lang.replace("_", "-").toLowerCase().startsWith("ja"));
+  const { voice, pitch } = voiceFor("narrator");
   if (voice) utterance.voice = voice;
+  utterance.pitch = pitch;
   synth.speak(utterance);
 }
 
@@ -27,8 +34,8 @@ export function speechText(card: { reading: string; word: string }): string {
 
 export interface SpokenLine {
   text: string;
-  /** Voice pitch, so two speakers in a dialogue sound different. */
-  pitch?: number;
+  /** Who says it in a dialogue (A: the man, B: the woman); the narrator otherwise. */
+  who?: "A" | "B";
 }
 
 export interface SpeakLinesOptions {
@@ -51,7 +58,7 @@ export function speakLines(lines: SpokenLine[], { rate = 0.9, onLine, onEnd }: S
   }
   const synth = window.speechSynthesis;
   synth.cancel();
-  const voice = synth.getVoices().find((v) => v.lang.replace("_", "-").toLowerCase().startsWith("ja"));
+  const voices = { A: voiceFor("A"), B: voiceFor("B"), narrator: voiceFor("narrator") };
   const playable = lines.map((line, index) => ({ ...line, index })).filter((l) => l.text.trim());
   if (playable.length === 0) {
     onEnd?.(true);
@@ -67,13 +74,19 @@ export function speakLines(lines: SpokenLine[], { rate = 0.9, onLine, onEnd }: S
     const utterance = new SpeechSynthesisUtterance(line.text);
     utterance.lang = "ja-JP";
     utterance.rate = rate;
-    utterance.pitch = line.pitch ?? 1;
+    const { voice, pitch } = voices[line.who ?? "narrator"];
+    utterance.pitch = pitch;
     if (voice) utterance.voice = voice;
     utterance.onstart = () => run === generation && onLine?.(line.index);
     utterance.onerror = () => finish(false);
     if (i === playable.length - 1) utterance.onend = () => finish(true);
     synth.speak(utterance);
   });
+}
+
+/** Says a short sample in the voice of a role, to try a choice. */
+export function previewVoice(role: Role, text: string): void {
+  speakLines([{ text, who: role === "narrator" ? undefined : role }]);
 }
 
 /** Stops speech; pending callbacks of the interrupted reading are dropped. */

@@ -8,7 +8,7 @@ import { canSpeak, speakLines, stopSpeaking } from "@/lib/speech";
 import { today } from "@/lib/srs";
 import { useGrammarStudy, useSavedState } from "../common/hooks";
 import { Button, Panel, Segmented, cx } from "../common/ui";
-import { Avatar, MarkedText, PITCH, type Speed, SPEEDS, Toggle, isSpeed } from "./shared";
+import { Avatar, MarkedText, type Speed, SPEEDS, Toggle, isSpeed } from "./shared";
 
 interface ShadowPrefs {
   id: string;
@@ -83,7 +83,7 @@ const ShadowView: React.FC<Props> = ({ dialogues, focusId }) => {
       const target = d.lines[at];
       setPrefs((x) => ({ ...x, line: at }));
       setPhase("listening");
-      speakLines([{ text: plainText(target.ja), pitch: PITCH[target.who] }], {
+      speakLines([{ text: plainText(target.ja), who: target.who }], {
         rate: Number(p.speed),
         onEnd: (completed) => {
           if (!completed) {

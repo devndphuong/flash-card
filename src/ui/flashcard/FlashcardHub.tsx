@@ -28,6 +28,7 @@ import StudySession from "../study/StudySession";
 import QuizRunner from "./QuizRunner";
 import { dueIds, lessonName, useDeck } from "./useDeck";
 import WritingPractice from "./WritingPractice";
+import VoicePicker from "../common/VoicePicker";
 
 export type StudyMode = "learn" | "srs" | "quiz" | "typing" | "listen" | "write";
 
@@ -436,6 +437,10 @@ const FlashcardHubContent: React.FC = () => {
                   </button>
                 ))}
               </div>
+              <details className="mt-3 rounded-xl border border-line p-3 [&[open]>summary]:mb-3">
+                <summary className="cursor-pointer text-sm font-medium">Giọng đọc tiếng Nhật</summary>
+                <VoicePicker />
+              </details>
             </div>
             <div>
               <p className="mb-2 text-sm font-semibold">Nghĩa câu ví dụ</p>

@@ -5,9 +5,6 @@ import { parseMarked, plainText } from "@/lib/grammar";
 import type { SpokenLine } from "@/lib/speech";
 import { cx } from "../common/ui";
 
-/** Voice pitch for each speaker, so the two people sound different. */
-export const PITCH: Record<Speaker, number> = { A: 0.85, B: 1.25 };
-
 export const SPEEDS = [
   { value: "0.7", label: "0.7×" },
   { value: "0.9", label: "1×" },
@@ -17,7 +14,7 @@ export type Speed = (typeof SPEEDS)[number]["value"];
 export const isSpeed = (v: unknown): v is Speed => SPEEDS.some((s) => s.value === v);
 
 export const spoken = (d: Dialogue, from = 0): SpokenLine[] =>
-  d.lines.map((l, i) => ({ text: i < from ? "" : plainText(l.ja), pitch: PITCH[l.who] }));
+  d.lines.map((l, i) => ({ text: i < from ? "" : plainText(l.ja), who: l.who }));
 
 /** A sentence with its grammar part highlighted. */
 export const MarkedText: React.FC<{ source: string; markClassName?: string }> = ({ source, markClassName }) => (

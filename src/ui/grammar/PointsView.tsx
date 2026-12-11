@@ -8,7 +8,7 @@ import { canSpeak, speakJapanese, speakLines, stopSpeaking } from "@/lib/speech"
 import { isLearned, today } from "@/lib/srs";
 import { useProgress, useSavedState, useSettings } from "../common/hooks";
 import { Button, Panel, Segmented, cx } from "../common/ui";
-import { Avatar, MarkedText, PITCH } from "./shared";
+import { Avatar, MarkedText } from "./shared";
 
 const Stamp: React.FC<{ level: number; lesson: number }> = ({ level, lesson }) => (
   <div className="postcard-stamp shrink-0 rotate-3" aria-hidden>
@@ -151,7 +151,7 @@ const InDialogue: React.FC<{ point: GrammarPoint; speech: boolean; onListenLesso
               {speech && (
                 <button
                   type="button"
-                  onClick={() => speakLines(lines.map((l) => ({ text: plainText(l.ja), pitch: PITCH[l.who] })), {})}
+                  onClick={() => speakLines(lines.map((l) => ({ text: plainText(l.ja), who: l.who })), {})}
                   className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--airmail-blue)] hover:underline cursor-pointer"
                 >
                   <Volume2 className="size-3.5" /> Nghe đoạn này · {dialogue.title}
