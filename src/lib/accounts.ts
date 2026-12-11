@@ -104,6 +104,8 @@ export function authErrorText(raw: string): string {
   if (m.includes("signups not allowed") || m.includes("signup is disabled")) return "Trang hiện không nhận đăng ký mới.";
   if (m.includes("failed to fetch") || m.includes("network")) return "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.";
   if (m.includes("jwt") || (m.includes("session") && m.includes("missing"))) return "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.";
+  if (m.includes("could not find the function") || m.includes("schema cache"))
+    return "Cơ sở dữ liệu chưa được cập nhật. Hãy chạy lại file supabase/schema.sql trong Supabase → SQL Editor.";
   if (m.includes("row-level security")) return "Tài khoản đang bị khoá nên không lưu được.";
   return raw;
 }

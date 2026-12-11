@@ -122,11 +122,36 @@ describe("study session reducer", () => {
     );
   });
 
-  it("restart without keeping progress clears statuses and undo history", () => {
+  it("shuffle never loses known / not-yet answers (bug: relearn + shuffle wiped both lists)", () => {
+    fc.assert(
+      fc.property(sessionArb, fc.integer(), (s, seed) => {
+        const next = sessionReducer(s, { type: "shuffle", random: seededRandom(seed) });
+        expect(next.status).toEqual(s.status);
+      }),
+    );
+  });
+
+  it("relearning a subset then shuffling keeps the other cards' statuses", () => {
+    fc.assert(
+      fc.property(deckArb(), fc.integer(), (deck, seed) => {
+        let s = createSession(deck);
+        // Answer every card, alternating known / not yet.
+        deck.forEach((_, i) => (s = sessionReducer(s, { type: "mark", known: i % 2 === 0 })));
+        const before = s.status;
+        if (!Object.values(before).includes("unknown")) return;
+        s = sessionReducer(s, { type: "relearn", filter: "unknown" });
+        s = sessionReducer(s, { type: "shuffle", random: seededRandom(seed) });
+        s = sessionReducer(s, { type: "restart", keepProgress: false });
+        for (const card of deck) if (before[card.uniqueId] === "known") expect(s.status[card.uniqueId]).toBe("known");
+      }),
+    );
+  });
+
+  it("restart without keeping progress clears the round's statuses and undo history", () => {
     fc.assert(
       fc.property(sessionArb, (s) => {
         const next = sessionReducer(s, { type: "restart", keepProgress: false });
-        expect(next.status).toEqual({});
+        for (const i of s.order) if (s.deck[i]) expect(next.status[s.deck[i].uniqueId]).toBeUndefined();
         expect(next.history).toEqual([]);
         expect(next.pos).toBe(0);
       }),

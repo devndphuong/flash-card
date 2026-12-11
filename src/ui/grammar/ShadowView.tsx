@@ -1,8 +1,8 @@
 "use client";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, CircleStop, Ear, Mic, PartyPopper, Play, RotateCcw, SkipBack, SkipForward, Volume2, Zap } from "lucide-react";
+import { ArrowRight, CircleStop, Ear, MessageCircle, PartyPopper, Play, RotateCcw, SkipBack, SkipForward, Volume2, Zap } from "lucide-react";
 import type { Dialogue } from "@/data/grammar";
-import { estimateSpeechMs, lessonOf, plainText } from "@/lib/grammar";
+import { estimateSpeechMs, isMixedDialogue, lessonOf, plainText } from "@/lib/grammar";
 import { isRecord } from "@/lib/storage";
 import { canSpeak, speakLines, stopSpeaking } from "@/lib/speech";
 import { today } from "@/lib/srs";
@@ -16,7 +16,6 @@ interface ShadowPrefs {
   speed: Speed;
   auto: boolean;
   hideText: boolean;
-  record: boolean;
 }
 
 const isShadowPrefs = (v: unknown): v is ShadowPrefs =>
@@ -25,79 +24,21 @@ const isShadowPrefs = (v: unknown): v is ShadowPrefs =>
   Number.isInteger(v.line) &&
   isSpeed(v.speed) &&
   typeof v.auto === "boolean" &&
-  typeof v.hideText === "boolean" &&
-  typeof v.record === "boolean";
+  typeof v.hideText === "boolean";
 
 type Phase = "idle" | "listening" | "turn" | "after" | "finished";
 
-/** Records the learner's voice for each line, when the browser allows it. */
-function useRecorder() {
-  const stream = useRef<MediaStream | null>(null);
-  const recorder = useRef<MediaRecorder | null>(null);
-  const [takes, setTakes] = useState<Record<number, string>>({});
-  const [error, setError] = useState<string | null>(null);
-  const supported = typeof window !== "undefined" && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== "undefined";
-
-  const ensure = useCallback(async () => {
-    if (stream.current) return true;
-    try {
-      stream.current = await navigator.mediaDevices.getUserMedia({ audio: true });
-      setError(null);
-      return true;
-    } catch {
-      setError("Không dùng được micro. Hãy cho phép trình duyệt dùng micro để ghi âm.");
-      return false;
-    }
-  }, []);
-
-  const start = useCallback((line: number) => {
-    if (!stream.current) return;
-    const chunks: Blob[] = [];
-    const rec = new MediaRecorder(stream.current);
-    rec.ondataavailable = (e) => e.data.size > 0 && chunks.push(e.data);
-    rec.onstop = () => {
-      const url = URL.createObjectURL(new Blob(chunks, { type: rec.mimeType }));
-      setTakes((t) => {
-        if (t[line]) URL.revokeObjectURL(t[line]);
-        return { ...t, [line]: url };
-      });
-    };
-    rec.start();
-    recorder.current = rec;
-  }, []);
-
-  const stop = useCallback(() => {
-    if (recorder.current?.state === "recording") recorder.current.stop();
-    recorder.current = null;
-  }, []);
-
-  const clear = useCallback(() => {
-    setTakes((t) => {
-      Object.values(t).forEach((u) => URL.revokeObjectURL(u));
-      return {};
-    });
-  }, []);
-
-  const release = useCallback(() => {
-    stop();
-    stream.current?.getTracks().forEach((t) => t.stop());
-    stream.current = null;
-  }, [stop]);
-
-  useEffect(() => release, [release]);
-
-  return { supported, takes, error, ensure, start, stop, clear, release };
-}
-
 interface Props {
   dialogues: Dialogue[];
+  /** Dialogue to open, e.g. a newly generated one. */
+  focusId?: string | null;
 }
 
-/** Shadowing: hear a line, then say it yourself in the pause that follows. */
-const ShadowView: React.FC<Props> = ({ dialogues }) => {
+/** Shadowing: hear a line, then repeat it to yourself in the pause that follows. */
+const ShadowView: React.FC<Props> = ({ dialogues, focusId }) => {
   const [prefs, setPrefs] = useSavedState<ShadowPrefs>(
     "grammar:shadow",
-    () => ({ id: dialogues[0]?.id ?? "", line: 0, speed: "0.9", auto: true, hideText: false, record: false }),
+    () => ({ id: dialogues[0]?.id ?? "", line: 0, speed: "0.9", auto: true, hideText: false }),
     isShadowPrefs,
   );
   const [, setStudy] = useGrammarStudy();
@@ -105,8 +46,16 @@ const ShadowView: React.FC<Props> = ({ dialogues }) => {
   const [turnMs, setTurnMs] = useState(0);
   const [showMeaning, setShowMeaning] = useState(false);
   const timer = useRef<number | undefined>(undefined);
-  const recorder = useRecorder();
   const speech = canSpeak();
+
+  const lastFocus = useRef<string | null>(null);
+  useEffect(() => {
+    if (focusId && focusId !== lastFocus.current && dialogues.some((d) => d.id === focusId)) {
+      lastFocus.current = focusId;
+      stopSpeaking();
+      setPrefs((p) => ({ ...p, id: focusId, line: 0 }));
+    }
+  }, [focusId, dialogues, setPrefs]);
 
   const found = dialogues.findIndex((d) => d.id === prefs.id);
   const dIndex = found >= 0 ? found : 0;
@@ -124,8 +73,7 @@ const ShadowView: React.FC<Props> = ({ dialogues }) => {
   const halt = useCallback(() => {
     window.clearTimeout(timer.current);
     stopSpeaking();
-    recorder.stop();
-  }, [recorder]);
+  }, []);
 
   const runLine = useCallback(
     (at: number) => {
@@ -146,14 +94,13 @@ const ShadowView: React.FC<Props> = ({ dialogues }) => {
           const ms = Math.round(estimateSpeechMs(target.ja, Number(p.speed)) * 1.25 + 700);
           setTurnMs(ms);
           setPhase("turn");
-          if (latest.current.prefs.record) recorder.start(at);
           timer.current = window.setTimeout(() => {
-            recorder.stop();
             const now = latest.current;
             const last = at >= now.dialogue!.lines.length - 1;
             if (last) {
               setPhase("finished");
-              setStudy((s) => ({ ...s, shadowed: { ...s.shadowed, [now.dialogue!.id]: today() } }));
+              const id = now.dialogue!.id;
+              if (!isMixedDialogue(id)) setStudy((s) => ({ ...s, shadowed: { ...s.shadowed, [id]: today() } }));
             } else if (now.prefs.auto) {
               timer.current = window.setTimeout(() => runNext.current(at + 1), 350);
             } else {
@@ -163,7 +110,7 @@ const ShadowView: React.FC<Props> = ({ dialogues }) => {
         },
       });
     },
-    [halt, recorder, setPrefs, setStudy],
+    [halt, setPrefs, setStudy],
   );
   useEffect(() => {
     runNext.current = runLine;
@@ -176,22 +123,13 @@ const ShadowView: React.FC<Props> = ({ dialogues }) => {
 
   const selectDialogue = (i: number) => {
     halt();
-    recorder.clear();
     const target = dialogues[(i + dialogues.length) % dialogues.length];
     setPrefs((p) => ({ ...p, id: target.id, line: 0 }));
     setPhase("idle");
   };
 
-  const toggleRecord = async (on: boolean) => {
-    if (on && !(await recorder.ensure())) return;
-    if (!on) recorder.release();
-    setPrefs((p) => ({ ...p, record: on }));
-  };
-
   useEffect(() => () => window.clearTimeout(timer.current), []);
-  // A saved "record" choice needs the microphone again after a reload; ask only when the learner starts.
-  const start = async () => {
-    if (prefs.record && !(await recorder.ensure())) setPrefs((p) => ({ ...p, record: false }));
+  const start = () => {
     runLine(phase === "after" ? Math.min(lineIndex + 1, dialogue.lines.length - 1) : lineIndex);
   };
   const jumpTo = (i: number) => {
@@ -205,7 +143,7 @@ const ShadowView: React.FC<Props> = ({ dialogues }) => {
   if (!dialogue || !line) return null;
   const [nameA, nameB] = dialogue.cast;
   const hidden = prefs.hideText && phase !== "turn" && phase !== "after" && phase !== "finished";
-  const take = recorder.takes[lineIndex];
+  const previous = lineIndex > 0 ? dialogue.lines[lineIndex - 1] : null;
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -216,7 +154,8 @@ const ShadowView: React.FC<Props> = ({ dialogues }) => {
         <div className="min-w-0 flex-1 text-center">
           <p className="truncate text-sm font-semibold">{dialogue.title}</p>
           <p className="text-xs text-muted">
-            Bài {dialogue.lesson} · {lessonOf(dialogue.lesson)?.title} · Đoạn {dIndex + 1}/{dialogues.length}
+            {isMixedDialogue(dialogue.id) ? "Tự tạo từ các bài đã chọn" : `Bài ${dialogue.lesson} · ${lessonOf(dialogue.lesson)?.title}`} · Đoạn {dIndex + 1}/
+            {dialogues.length}
           </p>
         </div>
         <Button size="sm" tone="ghost" onClick={() => selectDialogue(dIndex + 1)} aria-label="Đoạn sau">
@@ -232,13 +171,7 @@ const ShadowView: React.FC<Props> = ({ dialogues }) => {
         <Toggle on={prefs.hideText} onChange={(hideText) => setPrefs((p) => ({ ...p, hideText }))} title="Chỉ hiện chữ khi đến lượt bạn nói">
           <Ear className="size-3.5" /> Nghe trước, xem sau
         </Toggle>
-        {recorder.supported && (
-          <Toggle on={prefs.record} onChange={toggleRecord} title="Ghi âm giọng bạn để so sánh">
-            <Mic className="size-3.5" /> Ghi âm
-          </Toggle>
-        )}
       </div>
-      {recorder.error && <p className="text-center text-sm text-bad">{recorder.error}</p>}
 
       {/* Line steps */}
       <div className="flex justify-center gap-1.5" aria-label={`Câu ${lineIndex + 1}/${dialogue.lines.length}`}>
@@ -261,7 +194,7 @@ const ShadowView: React.FC<Props> = ({ dialogues }) => {
           <PartyPopper className="mx-auto size-12 text-brand" />
           <div>
             <h3 className="text-xl font-bold">Hoàn thành đoạn hội thoại!</h3>
-            <p className="text-sm text-muted">Bạn đã nói theo {dialogue.lines.length} câu. Thử lại nhanh hơn hoặc che chữ để nhớ sâu hơn.</p>
+            <p className="text-sm text-muted">Bạn đã nhẩm theo {dialogue.lines.length} câu. Thử lại nhanh hơn hoặc che chữ để nhớ sâu hơn.</p>
           </div>
           <div className="flex flex-wrap justify-center gap-2">
             <Button tone="secondary" onClick={() => runLine(0)}>
@@ -274,6 +207,13 @@ const ShadowView: React.FC<Props> = ({ dialogues }) => {
         </Panel>
       ) : (
         <Panel key={`${dialogue.id}-${lineIndex}`} className="relative overflow-hidden p-5 sm:p-8 animate-card-in">
+          {previous && (
+            <p className="mb-4 flex items-center gap-2 truncate rounded-xl bg-surface-2 px-3 py-2 text-sm text-muted">
+              <MessageCircle className="size-4 shrink-0" />
+              <span className="shrink-0">{previous.who === "A" ? nameA : nameB}:</span>
+              <span className="truncate font-jp">{plainText(previous.ja)}</span>
+            </p>
+          )}
           <div className="flex items-center gap-3">
             <Avatar who={line.who} name={line.who === "A" ? nameA : nameB} />
             <span className="font-jp text-sm text-muted">{line.who === "A" ? nameA : nameB}</span>
@@ -302,7 +242,7 @@ const ShadowView: React.FC<Props> = ({ dialogues }) => {
             {phase === "turn" && (
               <div className="space-y-2 animate-fade-in">
                 <p className="flex items-center justify-center gap-2 font-semibold text-good">
-                  <Mic className={cx("size-5", prefs.record && "animate-pulse text-bad")} /> Đến lượt bạn, nói theo!
+                  <MessageCircle className="size-5 animate-pulse" /> Đến lượt bạn, nhẩm theo!
                 </p>
                 <div className="h-2 overflow-hidden rounded-full bg-surface-2">
                   <div key={`${lineIndex}-${turnMs}`} className="shadow-countdown h-full rounded-full bg-good" style={{ animationDuration: `${turnMs}ms` }} />
@@ -311,14 +251,9 @@ const ShadowView: React.FC<Props> = ({ dialogues }) => {
             )}
             {(phase === "idle" || phase === "after") && (
               <div className="flex flex-wrap justify-center gap-2">
-                {take && (
-                  <Button tone="secondary" onClick={() => void new Audio(take).play()}>
-                    <Mic className="size-4" /> Nghe giọng bạn
-                  </Button>
-                )}
                 {phase === "after" && (
                   <Button tone="secondary" onClick={() => runLine(lineIndex)}>
-                    <RotateCcw className="size-4" /> Nói lại câu này
+                    <RotateCcw className="size-4" /> Nhẩm lại câu này
                   </Button>
                 )}
               </div>
@@ -341,7 +276,7 @@ const ShadowView: React.FC<Props> = ({ dialogues }) => {
         </div>
       )}
       <p className="text-center text-xs text-muted">
-        Shadowing: nghe một câu rồi nói đuổi theo ngay trong khoảng lặng, bắt chước cả ngữ điệu. Bật “Ghi âm” để nghe lại giọng mình.
+        Shadowing: nghe một câu rồi nhẩm theo ngay trong khoảng lặng, bắt chước cả ngữ điệu. Bật “Nghe trước, xem sau” để luyện tai kỹ hơn.
       </p>
     </div>
   );

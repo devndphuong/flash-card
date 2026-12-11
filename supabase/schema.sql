@@ -279,3 +279,6 @@ grant execute on function public.admin_delete_user(uuid) to authenticated;
 grant execute on function public.can_manage(uuid) to authenticated;
 grant execute on function public.admin_create_user(text, text, text, text) to authenticated;
 grant execute on function public.admin_update_user(uuid, text, text, text) to authenticated;
+
+-- Make the API see new or changed functions right away.
+notify pgrst, 'reload schema';

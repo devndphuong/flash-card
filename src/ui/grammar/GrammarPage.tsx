@@ -1,11 +1,12 @@
 "use client";
 import React, { useMemo, useState } from "react";
-import { BookOpen, Headphones, ListChecks, Mic } from "lucide-react";
-import { dialoguesOf, normalizeLessons, pointsOf, studiedLessons } from "@/lib/grammar";
+import { BookOpen, Headphones, ListChecks, MessageCircle, Shuffle } from "lucide-react";
+import { dialoguesOf, mixDialogue, normalizeLessons, pointsOf, studiedLessons } from "@/lib/grammar";
+import type { Dialogue } from "@/data/grammar";
 import { isRecord } from "@/lib/storage";
 import { stopSpeaking } from "@/lib/speech";
 import { useGrammarStudy, useHydrated, useProgress, useSavedState } from "../common/hooks";
-import { EmptyState, PageHeader, Panel, Spinner, cx } from "../common/ui";
+import { Button, EmptyState, PageHeader, Panel, Spinner, cx } from "../common/ui";
 import LessonPicker from "./LessonPicker";
 import ListenView from "./ListenView";
 import PointsView from "./PointsView";
@@ -17,7 +18,7 @@ type Tab = "points" | "listen" | "shadow" | "quiz";
 const TABS: { value: Tab; label: string; short: string; icon: React.ElementType }[] = [
   { value: "points", label: "Mẫu ngữ pháp", short: "Mẫu câu", icon: BookOpen },
   { value: "listen", label: "Nghe hội thoại", short: "Nghe", icon: Headphones },
-  { value: "shadow", label: "Shadowing", short: "Shadowing", icon: Mic },
+  { value: "shadow", label: "Shadowing", short: "Shadowing", icon: MessageCircle },
   { value: "quiz", label: "Kiểm tra", short: "Kiểm tra", icon: ListChecks },
 ];
 
@@ -26,7 +27,12 @@ interface PageState {
   tab: Tab;
   /** Position in the grammar points of the chosen lessons. */
   point: number;
+  /** Seed of the generated conversations; a new one gives new conversations. */
+  mixSeed?: number;
 }
+
+/** How many generated conversations head the playlist. */
+const MIXES = 3;
 
 const isPageState = (v: unknown): v is PageState =>
   isRecord(v) && Array.isArray(v.lessons) && TABS.some((t) => t.value === v.tab) && Number.isInteger(v.point);
@@ -45,7 +51,23 @@ const GrammarContent: React.FC = () => {
   const [focusDialogue, setFocusDialogue] = useState<string | null>(null);
 
   const points = useMemo(() => pointsOf(lessons), [lessons]);
-  const dialogues = useMemo(() => dialoguesOf(lessons), [lessons]);
+  const seed = state.mixSeed ?? 1;
+  const mixes = useMemo(
+    () =>
+      Array.from({ length: MIXES }, (_, i) => mixDialogue(lessons, seed + i))
+        .filter((d): d is Dialogue => !!d)
+        .map((d, i) => ({ ...d, title: `Hội thoại tổng hợp ${i + 1}` })),
+    [lessons, seed],
+  );
+  const lessonDialogues = useMemo(() => dialoguesOf(lessons), [lessons]);
+  // Generated conversations first, then the lesson dialogues.
+  const dialogues = useMemo(() => [...mixes, ...lessonDialogues], [mixes, lessonDialogues]);
+  const newMix = () => {
+    stopSpeaking();
+    const next = seed + MIXES;
+    setState((s) => ({ ...s, mixSeed: next }));
+    setFocusDialogue(`mix-${next}`);
+  };
 
   const setTab = (tab: Tab) => {
     stopSpeaking();
@@ -72,15 +94,37 @@ const GrammarContent: React.FC = () => {
         index={state.point}
         onIndex={(point) => setState((s) => ({ ...s, point }))}
         onListenLesson={(lesson) => {
-          setFocusDialogue(dialogues.find((d) => d.lesson === lesson)?.id ?? null);
+          setFocusDialogue(lessonDialogues.find((d) => d.lesson === lesson)?.id ?? null);
           setTab("listen");
         }}
       />
     );
-  } else if (state.tab === "listen") {
-    body = <ListenView dialogues={dialogues} focusId={focusDialogue} />;
-  } else if (state.tab === "shadow") {
-    body = <ShadowView dialogues={dialogues} />;
+  } else if (state.tab === "listen" || state.tab === "shadow") {
+    body = (
+      <div className="space-y-3">
+        {mixes.length > 0 && (
+          <Panel className="flex flex-wrap items-center gap-3 p-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand">
+              <Shuffle className="size-5" />
+            </span>
+            <p className="min-w-0 flex-1 text-sm">
+              <span className="block font-semibold">Hội thoại tổng hợp</span>
+              <span className="text-muted">
+                {mixes.length} đoạn tự tạo, chỉ dùng mẫu câu bài {lessons.join(", ")}.
+              </span>
+            </p>
+            <Button size="sm" tone="secondary" className="w-full sm:w-auto" onClick={newMix}>
+              <Shuffle className="size-4" /> Tạo đoạn mới
+            </Button>
+          </Panel>
+        )}
+        {state.tab === "listen" ? (
+          <ListenView dialogues={dialogues} focusId={focusDialogue} />
+        ) : (
+          <ShadowView key={seed} dialogues={dialogues} focusId={focusDialogue} />
+        )}
+      </div>
+    );
   } else {
     body = <QuizView key={lessons.join(",")} lessons={lessons} />;
   }
