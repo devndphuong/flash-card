@@ -1,12 +1,13 @@
 "use client";
 import React, { useMemo, useState } from "react";
-import { BookOpen, Headphones, ListChecks, MessageCircle, Shuffle } from "lucide-react";
+import { BookOpen, Headphones, ListChecks, MessageCircle, Shuffle, UserRoundCog } from "lucide-react";
 import { dialoguesOf, mixDialogue, normalizeLessons, pointsOf, studiedLessons } from "@/lib/grammar";
 import type { Dialogue } from "@/data/grammar";
 import { isRecord } from "@/lib/storage";
 import { stopSpeaking } from "@/lib/speech";
 import { useGrammarStudy, useHydrated, useProgress, useSavedState } from "../common/hooks";
 import { Button, EmptyState, PageHeader, Panel, Spinner, cx } from "../common/ui";
+import VoicePicker from "../common/VoicePicker";
 import LessonPicker from "./LessonPicker";
 import ListenView from "./ListenView";
 import PointsView from "./PointsView";
@@ -49,6 +50,7 @@ const GrammarContent: React.FC = () => {
   const lessons = normalizeLessons(state.lessons);
   const [pickerOpen, setPickerOpen] = useState(lessons.length === 0);
   const [focusDialogue, setFocusDialogue] = useState<string | null>(null);
+  const [voicesOpen, setVoicesOpen] = useState(false);
 
   const points = useMemo(() => pointsOf(lessons), [lessons]);
   const seed = state.mixSeed ?? 1;
@@ -113,9 +115,20 @@ const GrammarContent: React.FC = () => {
                 {mixes.length} đoạn tự tạo, chỉ dùng mẫu câu bài {lessons.join(", ")}.
               </span>
             </p>
-            <Button size="sm" tone="secondary" className="w-full sm:w-auto" onClick={newMix}>
-              <Shuffle className="size-4" /> Tạo đoạn mới
-            </Button>
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+              <Button size="sm" tone={voicesOpen ? "primary" : "secondary"} onClick={() => setVoicesOpen((o) => !o)} aria-expanded={voicesOpen}>
+                <UserRoundCog className="size-4" /> Giọng đọc
+              </Button>
+              <Button size="sm" tone="secondary" onClick={newMix}>
+                <Shuffle className="size-4" /> Tạo đoạn mới
+              </Button>
+            </div>
+          </Panel>
+        )}
+        {voicesOpen && (
+          <Panel className="p-4 animate-fade-up">
+            <p className="mb-3 text-sm font-semibold">Chọn giọng cho từng người nói</p>
+            <VoicePicker />
           </Panel>
         )}
         {state.tab === "listen" ? (
