@@ -1,0 +1,207 @@
+/** Conversation scenes for lessons 16–20. */
+import type { SceneDef } from "@/lib/convo/types";
+import { DOCTOR, FRIENDS, STAFF, any, g, objOf, opt, phrase, w, x } from "./dsl";
+
+const STATIONS = phrase(16, ["梅田《うめだ》", "Umeda"], ["新宿《しんじゅく》", "Shinjuku"], ["京都《きょうと》", "Kyoto"], ["上野《うえの》", "Ueno"]);
+const LINES = phrase(16, ["ＪＲ", "tàu JR"], ["地下鉄《ちかてつ》", "tàu điện ngầm"], ["バス", "xe buýt"]);
+const MINUTES = phrase(16, ["五分《ごふん》", "5 phút"], ["十分《じゅっぷん》", "10 phút"], ["十五分《じゅうごふん》", "15 phút"], ["二十分《にじゅっぷん》", "20 phút"]);
+const NIGHTS = phrase(19, ["二回《にかい》", "2 lần"], ["三回《さんかい》", "3 lần"], ["一回《いっかい》", "1 lần"]);
+
+export const SCENES_16_20: SceneDef[] = [
+  {
+    id: "l16-directions-home",
+    lesson: 16,
+    theme: "travel",
+    title: "Đường đến nhà bạn",
+    setting: "{B} được mời đến nhà {A} chơi và hỏi đường đi.",
+    cast: FRIENDS,
+    slots: { st: STATIONS, line: LINES, min: MINUTES, shop: w("shop") },
+    steps: [
+      x("l16-5", "B: {A}さんのうちまで[どうやって]行《い》きますか。| Đến nhà anh {A} đi như thế nào?", "A: {st}で{line}に[乗《の》り換《か》えて]ください。| Chị đổi sang {line} ở {st}."),
+      x(["l16-1", "l16-3"], "A: 二《ふた》つ目《め》の駅《えき》で[降《お》りて]、[北口《きたぐち》を出《で》てから]、まっすぐ歩《ある》いてください。| Xuống ở ga thứ hai, ra cửa Bắc rồi đi thẳng.", "B: 北口《きたぐち》ですね。| Cửa Bắc nhé."),
+      x("l16-1", "A: {shop}の角《かど》を左《ひだり》へ[曲《ま》がって]、[{min}ぐらい歩《ある》いて]ください。| Rẽ trái ở góc {shop}, rồi đi bộ khoảng {min}.", "B: はい。| Vâng."),
+      opt(x(["l16-4", "l16-2"], "B: {A}さんのうちは[どんな]うちですか。| Nhà anh {A} như thế nào?", "A: [古《ふる》くて]、[小《ちい》さい]うちです。でも、[庭《にわ》が]きれいです。| Nhà cũ và nhỏ. Nhưng vườn đẹp.")),
+      x("l16-3", "B: 駅《えき》に[着《つ》いてから]、電話《でんわ》しますね。| Đến ga rồi tôi sẽ gọi điện nhé.", "A: ええ、待《ま》っています。| Ừ, tôi chờ nhé."),
+    ],
+    questions: [
+      { slot: "st", ask: "{B} đổi tàu ở đâu?", state: "{B} đổi tàu ở {x}." },
+      { slot: "min", ask: "Từ góc đường đi bộ bao lâu?", state: "Từ góc đường đi bộ khoảng {x}." },
+      { slot: "shop", ask: "Rẽ trái ở góc nào?", state: "Rẽ trái ở góc {x}." },
+    ],
+  },
+  {
+    id: "l16-my-day-off",
+    lesson: 16,
+    theme: "talk",
+    title: "Ngày nghỉ của bạn",
+    setting: "Sáng thứ hai. {A} hỏi {B} đã làm gì trong ngày nghỉ.",
+    cast: FRIENDS,
+    slots: {
+      v1: w("act"), o1: objOf("v1"), v2: w("act"), o2: objOf("v2"), place: w("fun"), a1: w("a-place"), a2: w("a-place"), per: w("a-person"),
+    },
+    steps: [
+      x("l16-1", "A: 日曜日《にちようび》は何《なに》をしましたか。| Chủ nhật chị đã làm gì?", "B: {place}へ[行《い》って]、{o1}を[{v1.te}]、それからうちへ帰《かえ》りました。| Tôi đi {place}, {v1} {o1}, rồi về nhà."),
+      x("l16-3", "A: うちへ帰《かえ》ってから、何《なに》をしましたか。| Về nhà rồi chị làm gì?", "B: シャワーを[浴《あ》びてから]、{o2}を{v2.mashita}。| Tắm xong tôi {v2} {o2}."),
+      x("l16-2", "A: {place}はどうでしたか。| {place} thế nào?", "B: [{a1.te}]、{a2.attr}ところでした。| Là nơi {a1} và {a2}."),
+      x(["l16-4", "l16-2"], "A: だれと行《い》きましたか。| Chị đi với ai?", "B: 友達《ともだち》と行《い》きました。友達《ともだち》は[髪《かみ》が長《なが》くて]、{per.attr}人《ひと》です。| Tôi đi với bạn. Bạn tôi tóc dài và {per}."),
+    ],
+    questions: [{ slot: "place", ask: "Chủ nhật {B} đã đi đâu?", state: "Chủ nhật {B} đã đi {x}." }],
+  },
+  {
+    id: "l17-doctor",
+    lesson: 17,
+    theme: "health",
+    title: "Đi khám bệnh",
+    setting: "{B} bị ốm nên đến phòng khám.",
+    cast: DOCTOR,
+    slots: { deg: phrase(17, ["三十八度《さんじゅうはちど》", "38 độ"], ["三十七度五分《さんじゅうななどごぶ》", "37,5 độ"], ["三十九度《さんじゅうくど》", "39 độ"]), body: phrase(17, ["頭《あたま》", "đầu"], ["のど", "họng"], ["おなか", "bụng"], ["歯《は》", "răng"]) },
+    steps: [
+      g(17, "A: どうしましたか。| Chị bị làm sao?", "B: 昨日《きのう》から{body}が痛《いた》いです。それに熱《ねつ》もあります。| Từ hôm qua tôi bị đau {body}. Lại còn sốt nữa."),
+      g(17, "A: 熱《ねつ》は何度《なんど》ですか。| Sốt bao nhiêu độ?", "B: {deg}です。| {deg}."),
+      x("l17-2", "A: かぜですね。今日《きょう》はおふろに[入《はい》らないでください]。| Là cảm cúm. Hôm nay chị đừng tắm bồn.", "B: はい。| Vâng."),
+      x("l17-3", "A: この薬《くすり》を一日《いちにち》三回《さんかい》、ご飯《はん》のあとで[飲《の》まなければなりません]。| Chị phải uống thuốc này một ngày ba lần, sau bữa ăn.", "B: わかりました。| Tôi hiểu rồi."),
+      x("l17-4", "B: 明日《あした》、会社《かいしゃ》へ行《い》かなければなりませんか。| Ngày mai tôi có phải đi làm không ạ?", "A: いいえ、明日《あした》は[行《い》かなくてもいいです]。ゆっくり休《やす》んでください。| Không, mai chị không cần đi. Hãy nghỉ ngơi."),
+      opt(x("l17-2", "A: それから、あまり[無理《むり》をしないでください]。| Ngoài ra, đừng gắng sức quá.", "B: はい。ありがとうございました。| Vâng. Cảm ơn bác sĩ.")),
+    ],
+    questions: [
+      { slot: "body", ask: "{B} bị đau ở đâu?", state: "{B} bị đau {x}." },
+      { slot: "deg", ask: "{B} sốt bao nhiêu độ?", state: "{B} sốt {x}." },
+    ],
+  },
+  {
+    id: "l17-dorm-rules",
+    lesson: 17,
+    theme: "home",
+    title: "Nội quy ký túc xá",
+    setting: "{B} mới vào ký túc xá. Người quản lý giải thích nội quy.",
+    cast: STAFF,
+    slots: { doc: w("doc"), time: phrase(17, ["十時《じゅうじ》", "10 giờ"], ["十一時《じゅういちじ》", "11 giờ"], ["十二時《じゅうにじ》", "12 giờ"]) },
+    steps: [
+      x("l17-3", "A: 夜《よる》は{time}までに[帰《かえ》らなければなりません]。| Buổi tối phải về trước {time}.", "B: はい。| Vâng."),
+      x(["l17-2", "l17-1"], "A: 部屋《へや》でたばこを[吸《す》わないでください]。| Đừng hút thuốc trong phòng.", "B: わかりました。| Tôi hiểu rồi."),
+      x("l17-4", "B: 毎日《まいにち》掃除《そうじ》しなければなりませんか。| Ngày nào cũng phải dọn dẹp à?", "A: いいえ、毎日《まいにち》[しなくてもいいです]。土曜日《どようび》にしてください。| Không, không cần ngày nào cũng làm. Hãy dọn vào thứ bảy."),
+      x("l17-5", "A: ごみ[は]月曜日《げつようび》と木曜日《もくようび》に出《だ》してください。| Rác thì đổ vào thứ hai và thứ năm.", "B: はい。| Vâng."),
+      x("l17-3", "A: それから、{doc}を[見《み》せなければなりません]。| Và chị phải cho xem {doc}.", "B: あ、[忘《わす》れました]。明日《あした》持《も》って来《き》ます。| A, tôi quên mất. Mai tôi mang đến."),
+    ],
+    questions: [
+      { slot: "time", ask: "Buổi tối phải về trước mấy giờ?", state: "Buổi tối phải về trước {x}." },
+      { slot: "doc", ask: "{B} phải cho xem gì?", state: "{B} phải cho xem {x}." },
+    ],
+  },
+  {
+    id: "l18-hobby-talk",
+    lesson: 18,
+    theme: "hobby",
+    title: "Sở thích là gì?",
+    setting: "Ở câu lạc bộ. {A} và {B} nói về sở thích và khả năng.",
+    cast: FRIENDS,
+    slots: { hv: w("act"), ho: objOf("hv"), inst: w("instrument"), lang: w("lang") },
+    steps: [
+      x("l18-3", "A: {B}さんの[趣味《しゅみ》は何《なん》ですか]。| Sở thích của chị {B} là gì?", "B: {ho}を[{hv.dict}ことです]。| Là {hv} {ho}."),
+      x("l18-2", "A: {inst}を[弾《ひ》くことができますか]。| Chị có thể chơi {inst} không?", "B: はい、少《すこ》し[できます]。| Có, tôi chơi được một chút."),
+      x(["l18-2", "l18-5"], "B: {A}さんは泳《およ》ぐことができますか。| Anh {A} có biết bơi không?", "A: ええ。でも、[なかなか]上手《じょうず》に泳《およ》ぐことができません。| Có. Nhưng mãi mà vẫn chưa bơi giỏi được."),
+      x(["l18-4", "l18-1"], "B: 寝《ね》る[まえに]、何《なに》をしますか。| Trước khi ngủ anh làm gì?", "A: {lang}を勉強《べんきょう》します。[寝《ね》るまえに]、いつも本《ほん》を読《よ》みます。| Tôi học {lang}. Trước khi ngủ tôi luôn đọc sách."),
+      opt(x("l18-2", "B: ここで{lang}の本《ほん》を[借《か》りることができます]よ。| Ở đây có thể mượn sách {lang} đấy.", "A: そうですか。| Vậy à.")),
+    ],
+    questions: [
+      { slot: "ho", ask: "Sở thích của {B} là gì?", state: "Sở thích của {B} là {hv} {x}." },
+      { slot: "inst", ask: "{B} có thể chơi nhạc cụ gì?", state: "{B} có thể chơi {x}." },
+    ],
+  },
+  {
+    id: "l18-hotel",
+    lesson: 18,
+    theme: "travel",
+    title: "Ở khách sạn",
+    setting: "{B} nhận phòng khách sạn và hỏi lễ tân.",
+    cast: STAFF,
+    slots: { item: w("doc"), pay: phrase(18, ["カード", "thẻ"], ["現金《げんきん》", "tiền mặt"]) },
+    steps: [
+      g(18, "B: すみません、{B}です。予約《よやく》があります。| Xin lỗi, tôi là {B}. Tôi có đặt phòng.", "A: はい、{B}様《さま》ですね。| Vâng, quý khách {B} ạ."),
+      x("l18-2", "B: {pay}で[払《はら》うことができますか]。| Tôi có thể trả bằng {pay} không?", "A: はい、できます。| Vâng, được ạ."),
+      x("l18-4", "A: お部屋《へや》へ行《い》く[まえに]、{item}を見《み》せてください。| Trước khi lên phòng, xin cho xem {item}.", "B: はい、どうぞ。| Vâng, đây ạ."),
+      x("l18-2", "B: ホテルで朝《あさ》ご飯《はん》を[食《た》べることができますか]。| Có thể ăn sáng ở khách sạn không?", "A: ええ、七時《しちじ》から[食《た》べることができます]。| Vâng, có thể ăn từ 7 giờ."),
+      opt(x("l18-4", "B: チェックアウトの[まえに]、荷物《にもつ》を[置《お》くことができますか]。| Trước khi trả phòng tôi gửi hành lý được không?", "A: ええ、どうぞ。| Vâng, được ạ.")),
+    ],
+    questions: [{ slot: "pay", ask: "{B} muốn trả bằng gì?", state: "{B} muốn trả bằng {x}." }],
+  },
+  {
+    id: "l19-experience",
+    lesson: 19,
+    theme: "travel",
+    title: "Bạn đã từng…?",
+    setting: "Trong quán cà phê. {A} và {B} kể về những trải nghiệm ở Nhật.",
+    cast: FRIENDS,
+    slots: { sight: w("sight"), sport: w("sport"), dest: w("dest"), food: w("food"), n: NIGHTS, a: w("a-exp") },
+    steps: [
+      x("l19-2", "A: {B}さんは{dest}へ[行《い》ったことがありますか]。| Chị {B} đã từng đến {dest} chưa?", "B: はい、{n}[あります]。| Rồi, tôi đến {n} rồi."),
+      x(["l19-3", "l19-1"], "A: {dest}で何《なに》をしましたか。| Ở {dest} chị đã làm gì?", "B: {sight}を[見《み》たり]、{food}を[食《た》べたり]しました。| Tôi ngắm {sight}, ăn {food}, v.v."),
+      any(
+        x("l19-2", "B: {A}さんは{sport}を[したことがありますか]。| Anh {A} đã chơi {sport} bao giờ chưa?", "A: いいえ、一度《いちど》も[ありません]。| Chưa, chưa lần nào."),
+        x("l19-2", "B: {A}さんは{sport}を[したことがありますか]。| Anh {A} đã chơi {sport} bao giờ chưa?", "A: ええ、一度《いちど》[あります]。{a.pastp}。| Có, một lần. Rất {a}."),
+      ),
+      x("l19-4", "B: 日本語《にほんご》が[上手《じょうず》になりました]ね。| Tiếng Nhật của anh giỏi lên rồi nhỉ.", "A: いいえ、まだまだです。でも、毎日《まいにち》練習《れんしゅう》して、日本語《にほんご》の勉強《べんきょう》が[楽《たの》しくなりました]。| Đâu có, vẫn còn kém. Nhưng luyện mỗi ngày nên học thấy vui hơn rồi."),
+      opt(x("l19-3", "A: 休《やす》みの日《ひ》は何《なに》をしますか。| Ngày nghỉ chị làm gì?", "B: 掃除《そうじ》[したり]、洗濯《せんたく》[したり]します。| Tôi dọn dẹp, giặt giũ, v.v.")),
+    ],
+    questions: [
+      { slot: "dest", ask: "{B} đã từng đến đâu?", state: "{B} đã từng đến {x}." },
+      { slot: "food", ask: "Ở đó {B} đã ăn gì?", state: "Ở đó {B} đã ăn {x}." },
+      { slot: "n", ask: "{B} đã đến đó mấy lần?", state: "{B} đã đến đó {x}." },
+    ],
+  },
+  {
+    id: "l19-diet",
+    lesson: 19,
+    theme: "health",
+    title: "Giữ gìn sức khỏe",
+    setting: "{A} thấy {B} có vẻ khỏe hơn và hỏi bí quyết.",
+    cast: FRIENDS,
+    slots: { sport: w("sport"), sweet: w("sweet") },
+    steps: [
+      x("l19-4", "A: {B}さん、最近《さいきん》[元気《げんき》になりました]ね。| Chị {B}, dạo này khỏe ra nhỉ.", "B: ええ、ダイエットを始《はじ》めましたから。| Vâng, vì tôi bắt đầu ăn kiêng."),
+      x("l19-3", "A: 毎日《まいにち》何《なに》をしていますか。| Mỗi ngày chị làm gì?", "B: ジョギングを[したり]、{sport}を[したり]しています。| Tôi chạy bộ, chơi {sport}, v.v."),
+      x("l19-4", "B: {sweet}をやめて、体《からだ》が[軽《かる》くなりました]。| Bỏ {sweet} nên người nhẹ hẳn."),
+      x("l19-2", "A: わたしは富士山《ふじさん》に[登《のぼ》ったことがあります]が、とても疲《つか》れました。| Tôi từng leo núi Phú Sĩ, mệt lắm.", "B: いっしょに練習《れんしゅう》しましょう。| Cùng luyện tập đi."),
+    ],
+    questions: [
+      { slot: "sport", ask: "{B} chơi môn gì?", state: "{B} chơi {x}." },
+      { slot: "sweet", ask: "{B} đã bỏ món gì?", state: "{B} đã bỏ {x}." },
+    ],
+  },
+  {
+    id: "l20-casual-weekend",
+    lesson: 20,
+    theme: "talk",
+    title: "Nói chuyện với bạn thân",
+    setting: "{A} và {B} là bạn thân, nói chuyện thân mật bằng thể thường.",
+    cast: FRIENDS,
+    slots: { v: w("act"), o: objOf("v"), place: w("fun"), food: w("food"), a: w("a-food", "pos"), day: w("day-fut") },
+    steps: [
+      x(["l20-1", "l20-3"], "A: {day}、[暇《ひま》]？| {day} rảnh không?", "B: [うん]、暇《ひま》[だよ]。| Ừ, rảnh."),
+      x(["l20-1", "l20-5"], "A: いっしょに{place}[行《い》かない]？| Đi {place} cùng không?", "B: [いいね]。何時《なんじ》に[会《あ》う]？| Hay đó. Mấy giờ gặp?"),
+      x("l20-1", "A: 十時《じゅうじ》はどう？| 10 giờ thì sao?", "B: [うん、いいよ]。| Ừ, được."),
+      x(["l20-2", "l20-5"], "A: 昨日《きのう》、{food}[食《た》べた]？| Hôm qua ăn {food} chưa?", "B: [うん、食《た》べた]。[{a.plain}]よ。| Ừ, ăn rồi. {a} lắm."),
+      x(["l20-3", "l20-4"], "A: {o}、[{v.ta}]？| {o} đã {v} chưa?", "B: [ううん]、まだ。{v.stem}たい[けど]、時間《じかん》がない。| Chưa. Muốn {v} lắm nhưng không có thời gian."),
+    ],
+    questions: [{ slot: "place", ask: "Hai người rủ nhau đi đâu?", state: "Hai người rủ nhau đi {x}." }],
+  },
+  {
+    id: "l20-casual-plan",
+    lesson: 20,
+    theme: "invite",
+    title: "Kế hoạch đi chơi (thân mật)",
+    setting: "Tin nhắn thoại giữa hai người bạn thân {A} và {B}.",
+    cast: FRIENDS,
+    slots: { dest: w("dest"), veh: w("vehicle"), comp: w("companion"), a: w("a-weather") },
+    steps: [
+      x(["l20-1", "l20-5"], "A: 来週《らいしゅう》、{dest}[行《い》く]？| Tuần sau đi {dest} không?", "B: [うん、行《い》く]。何《なに》で行《い》く？| Ừ, đi. Đi bằng gì?"),
+      x("l20-1", "A: {veh}で[行《い》く]？| Đi bằng {veh} nhé?", "B: [そうだね]。| Ừ đúng đó."),
+      x(["l20-2", "l20-4"], "B: {dest}は今《いま》、[{a.plain}けど]、大丈夫《だいじょうぶ》？| {dest} giờ đang {a}, có sao không?", "A: [うん、大丈夫《だいじょうぶ》だよ]。| Ừ, không sao."),
+      x(["l20-3", "l20-1"], "B: {comp}も[呼《よ》ぶ]？| Gọi cả {comp} nhé?", "A: [ううん]、今回《こんかい》は二人《ふたり》[がいい]。| Thôi, lần này đi hai người."),
+    ],
+    questions: [
+      { slot: "dest", ask: "Hai người định đi đâu?", state: "Hai người định đi {x}." },
+      { slot: "veh", ask: "Họ đi bằng gì?", state: "Họ đi bằng {x}." },
+    ],
+  },
+];

@@ -1,13 +1,15 @@
 "use client";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, Eye, EyeOff, GalleryHorizontal, Headphones, LayoutGrid, List, MessagesSquare, RotateCcw, Volume2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, BellRing, Check, CheckCircle2, Eye, EyeOff, GalleryHorizontal, Headphones, LayoutGrid, List, MessagesSquare, Printer, RotateCcw, Volume2 } from "lucide-react";
 import type { GrammarPoint } from "@/data/grammar";
-import { dialogueUses, grammarProgressId, lessonOf, plainText } from "@/lib/grammar";
+import { dialogueUses, grammarProgressId, lessonOf, plainText, sayText } from "@/lib/grammar";
 import { recordStudyAnswer } from "@/lib/progress";
 import { canSpeak, speakJapanese, speakLines, stopSpeaking } from "@/lib/speech";
-import { isLearned, today } from "@/lib/srs";
+import { isDue, isLearned, today } from "@/lib/srs";
 import { useProgress, useSavedState, useSettings } from "../common/hooks";
 import { Button, Panel, Segmented, cx } from "../common/ui";
+import LessonSummary from "./LessonSummary";
+import PointExtras from "./PointExtras";
 import { Avatar, MarkedText } from "./shared";
 
 const Stamp: React.FC<{ level: number; lesson: number }> = ({ level, lesson }) => (
@@ -151,7 +153,7 @@ const InDialogue: React.FC<{ point: GrammarPoint; speech: boolean; onListenLesso
               {speech && (
                 <button
                   type="button"
-                  onClick={() => speakLines(lines.map((l) => ({ text: plainText(l.ja), who: l.who })), {})}
+                  onClick={() => speakLines(lines.map((l) => ({ text: sayText(l.ja), who: l.who })), {})}
                   className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--airmail-blue)] hover:underline cursor-pointer"
                 >
                   <Volume2 className="size-3.5" /> Nghe đoạn này · {dialogue.title}
@@ -183,8 +185,18 @@ const PointsView: React.FC<Props> = ({ points, index, onIndex, onListenLesson })
   const timer = useRef<number | undefined>(undefined);
   const speech = canSpeak();
 
-  const i = Math.min(Math.max(index, 0), points.length - 1);
-  const point = points[i];
+  const [dueOnly, setDueOnly] = useState(false);
+  const [dueAt, setDueAt] = useState(0);
+  const [summary, setSummary] = useState(false);
+  const day = today();
+  const due = points.filter((p) => {
+    const st = store.cards[grammarProgressId(p)];
+    return !!st && isDue(st, day);
+  });
+  // Reviewing due points walks through them only; otherwise through all points.
+  const list = dueOnly ? due : points;
+  const i = Math.min(Math.max(dueOnly ? dueAt : index, 0), Math.max(list.length - 1, 0));
+  const point = list[i] ?? points[0];
   const learned = isLearned(store.cards[grammarProgressId(point)]);
   const lesson = lessonOf(point.lesson);
   const showMeaning = settings.showExampleMeaning !== (toggled === point.id);
@@ -195,15 +207,18 @@ const PointsView: React.FC<Props> = ({ points, index, onIndex, onListenLesson })
     stopSpeaking();
     setFresh(null);
     setToggled(null);
-    onIndex((next + points.length) % points.length);
+    if (dueOnly) setDueAt(list.length > 0 ? (next + list.length) % list.length : 0);
+    else onIndex((next + points.length) % points.length);
   };
 
   const answer = (known: boolean) => {
     setStore((s) => recordStudyAnswer(s, grammarProgressId(point), known, today()));
+    // A due point answered "known" leaves the due list, so the next one moves into its place.
+    const next = dueOnly && known ? i : i + 1;
     if (known && !learned) {
       setFresh(point.id);
-      timer.current = window.setTimeout(() => go(i + 1), 850);
-    } else go(i + 1);
+      timer.current = window.setTimeout(() => go(next), 850);
+    } else go(next);
   };
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -218,7 +233,7 @@ const PointsView: React.FC<Props> = ({ points, index, onIndex, onListenLesson })
       else if (e.key === "ArrowLeft") go(i - 1);
       else if ((e.key === " " && !t?.closest("button")) || e.key === "v" || e.key === "V") {
         e.preventDefault();
-        speakJapanese(plainText(point.example.ja));
+        speakJapanese(sayText(point.example.ja));
       }
     };
   });
@@ -227,6 +242,30 @@ const PointsView: React.FC<Props> = ({ points, index, onIndex, onListenLesson })
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, []);
+
+  const tools = (
+    <div className="flex flex-wrap gap-2">
+      <Button
+        size="sm"
+        tone={dueOnly ? "primary" : "secondary"}
+        aria-pressed={dueOnly}
+        disabled={!dueOnly && due.length === 0}
+        onClick={() => {
+          stopSpeaking();
+          setDueAt(0);
+          setDueOnly((d) => !d);
+          setMode("card");
+        }}
+        title="Các mẫu đã học đến hạn ôn lại hôm nay"
+      >
+        <BellRing className="size-4" /> {dueOnly ? "Thoát ôn tập" : `Ôn mẫu đến hạn (${due.length})`}
+      </Button>
+      <Button size="sm" tone="secondary" onClick={() => setSummary(true)}>
+        <Printer className="size-4" /> Tóm tắt để in
+      </Button>
+      {summary && <LessonSummary points={points} onClose={() => setSummary(false)} />}
+    </div>
+  );
 
   const switcher = (
     <Segmented
@@ -249,6 +288,7 @@ const PointsView: React.FC<Props> = ({ points, index, onIndex, onListenLesson })
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-3">
           {switcher}
+          {tools}
           <span className="ml-auto text-sm text-muted">
             {points.length} mẫu · <b className="text-good">{learnedCount}</b> đã thuộc
           </span>
@@ -266,12 +306,32 @@ const PointsView: React.FC<Props> = ({ points, index, onIndex, onListenLesson })
       </div>
     );
 
+  if (dueOnly && due.length === 0)
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-3">
+          {switcher}
+          {tools}
+        </div>
+        <Panel className="space-y-3 p-6 text-center">
+          <CheckCircle2 className="mx-auto size-12 text-good" />
+          <p className="text-lg font-bold">Đã ôn hết các mẫu đến hạn hôm nay!</p>
+          <Button tone="primary" onClick={() => setDueOnly(false)}>
+            Xem tất cả mẫu
+          </Button>
+        </Panel>
+      </div>
+    );
+
   return (
     <div className="space-y-4">
-      {switcher}
+      <div className="flex flex-wrap items-center gap-3">
+        {switcher}
+        {tools}
+      </div>
       <div className="flex items-center gap-3 text-sm text-muted">
         <span>
-          Mẫu <b className="text-fg">{i + 1}</b>/{points.length}
+          {dueOnly ? "Ôn tập" : "Mẫu"} <b className="text-fg">{i + 1}</b>/{list.length}
         </span>
         <span className="truncate">· Bài {point.lesson}: {lesson?.title}</span>
         <span className="ml-auto whitespace-nowrap">
@@ -306,7 +366,7 @@ const PointsView: React.FC<Props> = ({ points, index, onIndex, onListenLesson })
               {speech && (
                 <button
                   type="button"
-                  onClick={() => speakJapanese(plainText(point.example.ja))}
+                  onClick={() => speakJapanese(sayText(point.example.ja))}
                   aria-label="Nghe câu ví dụ (V)"
                   className="mt-1 grid size-10 shrink-0 place-items-center rounded-full bg-[var(--airmail-blue)] text-white shadow-sm transition hover:scale-105 active:scale-95 cursor-pointer"
                 >
@@ -328,6 +388,8 @@ const PointsView: React.FC<Props> = ({ points, index, onIndex, onListenLesson })
           </section>
         </div>
       </article>
+
+      <PointExtras key={point.id} point={point} />
 
       <div className="sticky bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-10 -mx-1 grid grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)_auto] gap-2 rounded-2xl bg-bg/90 p-1 backdrop-blur sm:gap-3 md:static md:mx-0 md:bg-transparent md:p-0 md:backdrop-blur-none">
         <Button size="lg" tone="ghost" className="px-3" onClick={() => go(i - 1)} aria-label="Mẫu trước">

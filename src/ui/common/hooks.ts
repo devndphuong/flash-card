@@ -3,6 +3,7 @@ import type React from "react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { readSession, writeSession } from "@/lib/savedSession";
 import { type GrammarStudy, GRAMMAR_STUDY_KEY, emptyGrammarStudy, loadGrammarStudy, saveGrammarStudy } from "@/lib/grammar";
+import { type ConvoStore, CONVO_STORE_KEY, emptyConvoStore, loadConvoStore, saveConvoStore } from "@/lib/convo/store";
 import { type ProgressStore, PROGRESS_KEY, emptyProgress, loadProgress, saveProgress } from "@/lib/progress";
 import { type Settings, DEFAULT_SETTINGS, SETTINGS_KEY, loadSettings, saveSettings } from "@/lib/settings";
 
@@ -97,3 +98,8 @@ const SERVER_GRAMMAR_STUDY = emptyGrammarStudy();
 export const grammarStudyStore = createPersistentStore<GrammarStudy>(GRAMMAR_STUDY_KEY, loadGrammarStudy, saveGrammarStudy, SERVER_GRAMMAR_STUDY);
 /** Dialogues listened to and shadowed, and best grammar quiz scores. */
 export const useGrammarStudy = grammarStudyStore.useValue;
+
+const SERVER_CONVO_STORE = emptyConvoStore();
+export const convoStore = createPersistentStore<ConvoStore>(CONVO_STORE_KEY, loadConvoStore, saveConvoStore, SERVER_CONVO_STORE);
+/** Generated conversations: the current one, saved ones and what was used before. */
+export const useConvoStore = convoStore.useValue;

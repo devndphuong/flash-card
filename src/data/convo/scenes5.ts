@@ -1,0 +1,202 @@
+/** Conversation scenes for lessons 21–25. */
+import type { SceneDef } from "@/lib/convo/types";
+import { FRIENDS, PASSERBY, g, opt, phrase, w, x } from "./dsl";
+
+const RENT = phrase(22, ["五万円《ごまんえん》", "50.000 yên"], ["六万円《ろくまんえん》", "60.000 yên"], ["七万円《ななまんえん》", "70.000 yên"], ["八万円《はちまんえん》", "80.000 yên"]);
+const WALK = phrase(22, ["五分《ごふん》", "5 phút"], ["十分《じゅっぷん》", "10 phút"], ["十五分《じゅうごふん》", "15 phút"]);
+const DIR = phrase(23, ["右《みぎ》", "phải"], ["左《ひだり》", "trái"]);
+const SCORE = phrase(21, ["日本《にほん》", "Nhật Bản"], ["ブラジル", "Brazil"], ["ドイツ", "Đức"]);
+
+export const SCENES_21_25: SceneDef[] = [
+  {
+    id: "l21-opinion",
+    lesson: 21,
+    theme: "talk",
+    title: "Bạn nghĩ thế nào?",
+    setting: "Sau buổi họp. {A} hỏi ý kiến {B}.",
+    cast: FRIENDS,
+    slots: { topic: w("topic"), a: w("a-study"), place: w("town"), team: SCORE, w1: w("weather") },
+    steps: [
+      x("l21-1", "A: {B}さん、新《あたら》しい{topic}についてどう[思《おも》いますか]。| Chị {B} nghĩ thế nào về {topic} mới?", "B: 少《すこ》し[{a.plain}と思《おも》います]。| Tôi nghĩ hơi {a}."),
+      x("l21-2", "A: 部長《ぶちょう》は何《なん》と[言《い》いましたか]。| Trưởng phòng đã nói gì?", "B: 「来週《らいしゅう》もう一度《いちど》考《かんが》えましょう」[と言《い》いました]。| Trưởng phòng nói: “Tuần sau suy nghĩ lại lần nữa”."),
+      x("l21-3", "A: 明日《あした》は{w1}が降《ふ》る[でしょう]か。| Mai trời có {w1} không nhỉ?", "B: たぶん降《ふ》る[と思《おも》います]。| Chắc là có."),
+      x("l21-4", "A: 今晩《こんばん》、{place}[で]会議《かいぎ》[があります]ね。| Tối nay có cuộc họp ở {place} nhỉ.", "B: ええ。七時《しちじ》からです。| Vâng. Từ 7 giờ."),
+      opt(x(["l21-1", "l21-5"], "A: 試合《しあい》はどこが勝《か》つと思《おも》いますか。| Chị nghĩ đội nào sẽ thắng?", "B: {team}が勝《か》つと思《おも》います。[でも]、わかりません。| Tôi nghĩ {team} sẽ thắng. Nhưng không biết được.")),
+    ],
+    questions: [
+      { slot: "topic", ask: "Hai người nói về điều gì?", state: "Hai người nói về {x}." },
+      { slot: "place", ask: "Cuộc họp ở đâu?", state: "Cuộc họp ở {x}." },
+    ],
+  },
+  {
+    id: "l21-news",
+    lesson: 21,
+    theme: "talk",
+    title: "Tin tức hôm nay",
+    setting: "Giờ ăn trưa. {A} kể cho {B} nghe tin tức.",
+    cast: FRIENDS,
+    slots: { team: SCORE, ev: w("fun-event") },
+    steps: [
+      x("l21-2", "A: ニュースで「{team}が勝《か》った」[と言《い》っていました]よ。| Trên tin tức nói “{team} đã thắng” đấy.", "B: 本当《ほんとう》ですか。| Thật à?"),
+      x("l21-1", "B: 次《つぎ》の試合《しあい》も勝《か》つ[と思《おも》います]か。| Anh nghĩ trận sau cũng thắng chứ?", "A: ええ、強《つよ》いですから、勝《か》つ[と思《おも》います]。| Ừ, vì mạnh nên tôi nghĩ sẽ thắng."),
+      x("l21-4", "B: 来月《らいげつ》、東京《とうきょう》[で]大《おお》きい{ev}[があります]ね。| Tháng sau ở Tokyo có {ev} lớn nhỉ.", "A: ええ、にぎやか[でしょう]ね。| Ừ, chắc sẽ náo nhiệt lắm."),
+      x("l21-3", "B: 人《ひと》が多《おお》い[でしょう]ね。| Chắc đông người lắm nhỉ.", "A: そう[でしょう]ね。| Chắc vậy."),
+    ],
+    questions: [{ slot: "team", ask: "Theo tin tức, đội nào đã thắng?", state: "Theo tin tức, {x} đã thắng." }],
+  },
+  {
+    id: "l22-apartment",
+    lesson: 22,
+    theme: "home",
+    title: "Tìm căn hộ",
+    setting: "{B} đến công ty bất động sản tìm phòng.",
+    cast: { A: [{ ja: "不動産屋", kana: "ふどうさんや", vi: "Môi giới" }], B: FRIENDS.B },
+    slots: { rent: RENT, walk: WALK, a: w("a-room"), st: phrase(22, ["駅《えき》", "nhà ga"], ["大学《だいがく》", "trường đại học"]) },
+    steps: [
+      x("l22-1", "B: すみません、{st}から[近《ちか》い]部屋《へや》がありますか。| Xin lỗi, có phòng nào gần {st} không?", "A: はい。こちらはどうですか。| Có. Phòng này thì sao?"),
+      x("l22-1", "A: {st}から[歩《ある》いて{walk}の]アパートです。| Là căn hộ đi bộ {walk} từ {st}.", "B: 家賃《やちん》はいくらですか。| Tiền thuê bao nhiêu ạ?"),
+      g(22, "A: {rent}です。| {rent}.", "B: そうですか。| Vậy ạ."),
+      x("l22-1", "A: こちらは[{a.attr}]和室《わしつ》が[ある]部屋《へや》です。| Đây là phòng có phòng kiểu Nhật {a}.", "B: いいですね。| Hay quá."),
+      x(["l22-4", "l22-3"], "A: 今日《きょう》、[見《み》に行《い》きませんか]。| Hôm nay chị đi xem không?", "B: すみません、今日《きょう》は[友達《ともだち》に会《あ》う約束《やくそく》]があります。| Xin lỗi, hôm nay tôi có hẹn gặp bạn."),
+      opt(x("l22-3", "B: 明日《あした》は[行《い》く時間《じかん》]があります。| Ngày mai tôi có thời gian đi.", "A: じゃ、明日《あした》お願《ねが》いします。| Vậy hẹn mai nhé.")),
+    ],
+    questions: [
+      { slot: "rent", ask: "Tiền thuê phòng bao nhiêu?", state: "Tiền thuê phòng là {x}." },
+      { slot: "walk", ask: "Đi bộ đến căn hộ mất bao lâu?", state: "Đi bộ đến căn hộ mất {x}." },
+    ],
+  },
+  {
+    id: "l22-who-is-that",
+    lesson: 22,
+    theme: "meet",
+    title: "Người mặc … là ai?",
+    setting: "Ở bữa tiệc. {B} hỏi {A} về những người ở đó.",
+    cast: FRIENDS,
+    slots: { cl: w("wear-body"), hat: w("wear-head"), job: w("job"), country: w("country") },
+    steps: [
+      x("l22-1", "B: あの[{cl}を着《き》ている]人《ひと》はだれですか。| Người đang mặc {cl} kia là ai vậy?", "A: 山本《やまもと》さんです。{job}です。| Là anh Yamamoto. Anh ấy là {job}."),
+      x(["l22-1", "l22-2"], "B: じゃ、[{hat}をかぶっている]人《ひと》は？| Vậy người đội {hat} thì sao?", "A: あの人《ひと》は[{country}から来《き》た]留学生《りゅうがくせい》です。| Người đó là du học sinh đến từ {country}."),
+      x("l22-1", "B: これは[{A}さんが撮《と》った]写真《しゃしん》ですか。| Đây là ảnh anh {A} chụp à?", "A: ええ、[去年《きょねん》行《い》った]ところの写真《しゃしん》です。| Ừ, là ảnh nơi tôi đã đi năm ngoái."),
+      opt(x("l22-2", "A: [{B}さんが生《う》まれた]ところはどこですか。| Nơi chị {B} sinh ra là ở đâu?", "B: ハノイです。| Hà Nội.")),
+    ],
+    questions: [
+      { slot: "cl", ask: "Anh Yamamoto đang mặc gì?", state: "Anh Yamamoto đang mặc {x}." },
+      { slot: "job", ask: "Anh Yamamoto làm nghề gì?", state: "Anh Yamamoto là {x}." },
+      { slot: "country", ask: "Du học sinh đến từ đâu?", state: "Du học sinh đến từ {x}." },
+    ],
+  },
+  {
+    id: "l23-ask-way",
+    lesson: 23,
+    theme: "town",
+    title: "Hỏi đường",
+    setting: "{B} bị lạc và hỏi đường một người đi đường.",
+    cast: PASSERBY,
+    slots: { dest: w("town"), lm: w("landmark"), dir: DIR, mark: w("crossable", "landmark") },
+    steps: [
+      g(23, "B: すみません、{dest}はどこですか。| Xin lỗi, {dest} ở đâu ạ?", "A: {dest}ですか。| {dest} à?"),
+      x("l23-4", "A: この道《みち》をまっすぐ行《い》って、{mark}[を渡《わた》って]ください。| Đi thẳng đường này rồi qua {mark}.", "B: はい。| Vâng."),
+      x("l23-2", "A: {lm}を{dir}へ[曲《ま》がると]、{dest}があります。| Rẽ {dir} ở {lm} là có {dest}.", "B: {dir}ですね。| Rẽ {dir} nhé."),
+      x("l23-1", "A: [わからない時《とき》]は、また人《ひと》に聞《き》いてください。| Khi không biết thì hỏi người khác nhé.", "B: ありがとうございます。| Cảm ơn anh."),
+      opt(x("l23-2", "A: 夜《よる》になると、ちょっと暗《くら》いですから、気《き》をつけてください。| Trời tối thì hơi tối, nên cẩn thận nhé.", "B: はい。| Vâng.")),
+    ],
+    questions: [
+      { slot: "dest", ask: "{B} muốn đến đâu?", state: "{B} muốn đến {x}." },
+      { slot: "dir", ask: "Phải rẽ hướng nào?", state: "Phải rẽ {x}." },
+    ],
+  },
+  {
+    id: "l23-machine",
+    lesson: 23,
+    theme: "work",
+    title: "Cách dùng máy",
+    setting: "Ở văn phòng. {A} hướng dẫn {B} cách dùng máy photo mới.",
+    cast: FRIENDS,
+    slots: { n: phrase(23, ["十枚《じゅうまい》", "10 tờ"], ["二十枚《にじゅうまい》", "20 tờ"], ["五枚《ごまい》", "5 tờ"]) },
+    steps: [
+      x("l23-2", "A: このボタンを[押《お》すと]、コピーができます。| Bấm nút này là photo được.", "B: 何枚《なんまい》もコピーする時《とき》は？| Khi photo nhiều tờ thì sao?"),
+      x(["l23-1", "l23-2"], "A: {n}[コピーする時《とき》]は、ここに数字《すうじ》を入《い》れて、緑《みどり》のボタンを押《お》してください。| Khi photo {n} thì nhập số vào đây, rồi bấm nút xanh.", "B: はい。| Vâng."),
+      x("l23-2", "A: このつまみを右《みぎ》へ[回《まわ》すと]、色《いろ》が濃《こ》くなります。| Vặn núm này sang phải là màu đậm hơn.", "B: そうですか。| Vậy à."),
+      x("l23-1", "B: 紙《かみ》が[ない時《とき》]は、どうしますか。| Khi hết giấy thì làm thế nào?", "A: 事務所《じむしょ》の人《ひと》に言《い》ってください。| Hãy nói với người ở văn phòng."),
+      opt(x("l23-3", "B: 音《おと》が小《ちい》さいです[ね]。| Tiếng nhỏ nhỉ.", "A: ええ、新《あたら》しいですから。| Ừ, vì máy mới.")),
+    ],
+    questions: [{ slot: "n", ask: "{B} muốn photo bao nhiêu tờ?", state: "{B} muốn photo {x}." }],
+  },
+  {
+    id: "l24-moving-help",
+    lesson: 24,
+    theme: "giving",
+    title: "Giúp chuyển nhà",
+    setting: "{B} vừa chuyển nhà. {A} hỏi thăm.",
+    cast: FRIENDS,
+    slots: { gift: w("gift"), fam: w("fam-own"), sweet: w("sweet") },
+    steps: [
+      x("l24-4", "A: 引《ひ》っ越《こ》し、大変《たいへん》でしたね。| Chuyển nhà vất vả nhỉ.", "B: ええ。でも、友達《ともだち》が[手伝《てつだ》ってくれました]。| Vâng. Nhưng bạn bè đã giúp tôi."),
+      x("l24-1", "B: それに、{fam}が{gift}を[くれました]。| Hơn nữa, {fam} đã cho tôi {gift}.", "A: よかったですね。| Tốt quá nhỉ."),
+      x("l24-3", "A: 荷物《にもつ》はだれに[運《はこ》んでもらいましたか]。| Hành lý thì chị nhờ ai chở giúp?", "B: 会社《かいしゃ》の人《ひと》に[運《はこ》んでもらいました]。| Tôi nhờ người ở công ty chở giúp."),
+      x("l24-2", "A: 今度《こんど》、町《まち》を[案内《あんない》してあげます]よ。| Lần sau tôi sẽ dẫn chị đi tham quan thành phố.", "B: ありがとうございます。| Cảm ơn anh."),
+      opt(x("l24-2", "B: じゃ、わたしは{sweet}を[作《つく》ってあげます]。| Vậy tôi sẽ làm {sweet} cho anh.", "A: うれしいです。| Vui quá.")),
+    ],
+    questions: [
+      { slot: "gift", ask: "{B} được tặng gì?", state: "{B} được tặng {x}." },
+      { slot: "fam", ask: "Ai đã tặng quà cho {B}?", state: "{x} đã tặng quà cho {B}." },
+    ],
+  },
+  {
+    id: "l24-birthday",
+    lesson: 24,
+    theme: "giving",
+    title: "Sinh nhật",
+    setting: "Sau sinh nhật của {B}. {A} hỏi chị ấy được tặng gì.",
+    cast: FRIENDS,
+    slots: { g1: w("gift"), g2: w("gift"), fam: w("fam-own"), sweet: w("sweet") },
+    steps: [
+      x("l24-1", "A: 誕生日《たんじょうび》に何《なに》を[もらいましたか]。| Sinh nhật chị được tặng gì?", "B: {fam}が{g1}を[くれました]。| {fam} đã tặng tôi {g1}."),
+      x("l24-4", "B: 友達《ともだち》が{sweet}を[作《つく》ってくれました]。| Bạn tôi đã làm {sweet} cho tôi.", "A: いいですね。| Thích nhỉ."),
+      x("l24-3", "A: 写真《しゃしん》はだれに[撮《と》ってもらいましたか]。| Ảnh chị nhờ ai chụp?", "B: 隣《となり》の人《ひと》に[撮《と》ってもらいました]。| Tôi nhờ người bên cạnh chụp."),
+      x("l24-2", "A: わたしも来年《らいねん》、{g2}を[買《か》ってあげます]。| Năm sau tôi cũng sẽ mua {g2} cho chị.", "B: 本当《ほんとう》ですか。うれしいです。| Thật không? Vui quá."),
+    ],
+    questions: [
+      { slot: "g1", ask: "{fam} tặng {B} cái gì?", state: "{fam} tặng {B} {x}." },
+      { slot: "sweet", ask: "Bạn của {B} đã làm món gì?", state: "Bạn của {B} đã làm {x}." },
+    ],
+  },
+  {
+    id: "l25-if",
+    lesson: 25,
+    theme: "talk",
+    title: "Nếu như…",
+    setting: "Tối thứ sáu. {A} và {B} nói chuyện về dự định.",
+    cast: FRIENDS,
+    slots: { want: w("buy"), dest: w("dest"), w1: w("weather"), place: w("fun") },
+    steps: [
+      x(["l25-1", "l25-4"], "A: [もし]一億円《いちおくえん》[あったら]、何《なに》をしますか。| Nếu có 100 triệu yên, chị sẽ làm gì?", "B: {want}を買《か》って、{dest}へ行《い》きたいです。| Tôi muốn mua {want} rồi đi {dest}."),
+      x("l25-1", "A: 明日《あした》、{w1}が[降《ふ》ったら]、どうしますか。| Mai nếu trời {w1} thì chị làm gì?", "B: {w1}が[降《ふ》ったら]、うちで映画《えいが》を見《み》ます。| Nếu {w1} thì tôi xem phim ở nhà."),
+      x("l25-3", "A: わたしは{w1}が[降《ふ》っても]、{place}へ行《い》きます。| Tôi thì dù {w1} vẫn đi {place}.", "B: えっ、本当《ほんとう》ですか。| Hả, thật à?"),
+      x("l25-2", "B: {place}に[着《つ》いたら]、電話《でんわ》してください。| Đến {place} thì gọi cho tôi nhé.", "A: はい、[着《つ》いたら]、すぐ電話《でんわ》します。| Ừ, đến nơi là tôi gọi ngay."),
+      opt(x(["l25-3", "l25-4"], "B: [いくら]忙《いそが》しく[ても]、毎日《まいにち》日本語《にほんご》を勉強《べんきょう》します。| Dù bận đến mấy, tôi vẫn học tiếng Nhật mỗi ngày.", "A: えらいですね。| Giỏi quá.")),
+    ],
+    questions: [
+      { slot: "want", ask: "Nếu có nhiều tiền, {B} muốn mua gì?", state: "Nếu có nhiều tiền, {B} muốn mua {x}." },
+      { slot: "place", ask: "{A} định đi đâu?", state: "{A} định đi {x}." },
+    ],
+  },
+  {
+    id: "l25-farewell",
+    lesson: 25,
+    theme: "work",
+    title: "Lời chia tay",
+    setting: "{B} sắp chuyển công tác. {A} đến chào tạm biệt.",
+    cast: FRIENDS,
+    slots: { city: phrase(25, ["大阪《おおさか》", "Osaka"], ["東京《とうきょう》", "Tokyo"], ["北海道《ほっかいどう》", "Hokkaido"]), when: w("day-fut") },
+    steps: [
+      g(25, "A: {B}さん、{when}{city}へ転勤《てんきん》ですね。| Chị {B}, {when} chị chuyển công tác đến {city} nhỉ.", "B: ええ。いろいろお世話《せわ》になりました。| Vâng. Cảm ơn anh đã giúp đỡ nhiều."),
+      x("l25-2", "A: {city}へ[行《い》ったら]、メールをください。| Đến {city} thì gửi email cho tôi nhé.", "B: はい、必《かなら》ずします。| Vâng, nhất định rồi."),
+      x("l25-1", "B: {city}へ[来《き》たら]、ぜひ連絡《れんらく》してください。| Nếu anh đến {city} thì nhất định liên lạc nhé.", "A: ありがとうございます。| Cảm ơn chị."),
+      x("l25-3", "A: [遠《とお》くても]、また会《あ》いましょう。| Dù xa, ta lại gặp nhau nhé.", "B: ええ。[忙《いそが》しくても]、連絡《れんらく》しますね。| Vâng. Dù bận tôi cũng sẽ liên lạc."),
+      g(25, "A: 頑張《がんば》ってください。| Cố gắng lên nhé.", "B: はい、頑張《がんば》ります。| Vâng, tôi sẽ cố gắng."),
+    ],
+    questions: [{ slot: "city", ask: "{B} chuyển công tác đến đâu?", state: "{B} chuyển công tác đến {x}." }],
+  },
+];
+
