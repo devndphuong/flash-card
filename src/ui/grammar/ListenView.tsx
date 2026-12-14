@@ -12,6 +12,8 @@ import {
   Repeat,
   Repeat1,
   Shuffle,
+  Rewind,
+  FastForward,
   SkipBack,
   SkipForward,
   Star,
@@ -81,6 +83,8 @@ const ListenView: React.FC<Props> = ({ dialogues, focusId, onPractice }) => {
   const [convos] = useConvoStore();
   const [playing, setPlaying] = useState(false);
   const [active, setActive] = useState(-1);
+  /** Line the player is at: where Pause stopped, where Play goes on from. -1 at the start. */
+  const [position, setPosition] = useState(-1);
   /** Line read over and over, or -1. */
   const [looping, setLooping] = useState(-1);
   /** 1–3 while listening in three passes, 0 otherwise. */
@@ -108,6 +112,7 @@ const ListenView: React.FC<Props> = ({ dialogues, focusId, onPractice }) => {
         setLooping(-1);
         setPass(0);
         setActive(-1);
+        setPosition(-1);
         setRevealed(new Set());
       }, 0);
     }
@@ -121,6 +126,7 @@ const ListenView: React.FC<Props> = ({ dialogues, focusId, onPractice }) => {
 
   const reset = () => {
     setActive(-1);
+    setPosition(-1);
     setRevealed(new Set());
     setMeaningToggled(new Set());
   };
@@ -135,10 +141,12 @@ const ListenView: React.FC<Props> = ({ dialogues, focusId, onPractice }) => {
       rate: Number(latest.current.prefs.speed),
       onLine: (i) => {
         setActive(i);
+        setPosition(i);
         setRevealed((r) => new Set(r).add(i));
       },
       onEnd: (completed) => {
         setActive(-1);
+        if (completed) setPosition(-1);
         if (!completed) {
           setPlaying(false);
           setPass(0);
@@ -165,6 +173,21 @@ const ListenView: React.FC<Props> = ({ dialogues, focusId, onPractice }) => {
     });
   };
 
+  /** Plays from where it was paused, or from the start. */
+  const resume = () => {
+    if (position >= 0 && position < dialogue.lines.length) play(dialogue, position);
+    else play(dialogue, 0, prefs.passes ? 1 : 0);
+  };
+
+  /** Like the skip buttons of a video: reads the line before or after the current one, and goes on from there. */
+  const jump = (delta: -1 | 1) => {
+    if (!dialogue) return;
+    const at = active >= 0 ? active : position;
+    const target = at < 0 ? 0 : Math.min(Math.max(at + delta, 0), dialogue.lines.length - 1);
+    play(dialogue, target);
+  };
+
+  /** Pauses: the next Play goes on from the line that was being read. */
   const stop = () => {
     stopSpeaking();
     window.clearTimeout(loopTimer.current);
@@ -188,6 +211,7 @@ const ListenView: React.FC<Props> = ({ dialogues, focusId, onPractice }) => {
         rate: Number(latest.current.prefs.speed),
         onLine: () => {
           setActive(i);
+          setPosition(i);
           setRevealed((r) => new Set(r).add(i));
         },
         onEnd: (completed) => {
@@ -228,8 +252,10 @@ const ListenView: React.FC<Props> = ({ dialogues, focusId, onPractice }) => {
       if (e.key === " " && !t?.closest("button")) {
         e.preventDefault();
         if (playing || looping >= 0) stop();
-        else play(dialogue, 0, prefs.passes ? 1 : 0);
-      } else if (e.key === "ArrowRight") select(index + 1);
+        else resume();
+      } else if (e.shiftKey && e.key === "ArrowRight") jump(1);
+      else if (e.shiftKey && e.key === "ArrowLeft") jump(-1);
+      else if (e.key === "ArrowRight") select(index + 1);
       else if (e.key === "ArrowLeft") select(index - 1);
     };
   });
@@ -271,15 +297,26 @@ const ListenView: React.FC<Props> = ({ dialogues, focusId, onPractice }) => {
             )}
           </div>
 
-          <div className="flex items-center justify-center gap-3 px-4 py-4">
-            <Button tone="ghost" className="!size-11 !p-0 rounded-full" onClick={() => select(index - 1)} aria-label="Đoạn trước (←)">
+          <div className="flex items-center justify-center gap-1.5 px-2 pt-4 sm:gap-3">
+            <Button tone="ghost" className="!size-10 !p-0 rounded-full" onClick={() => select(index - 1)} aria-label="Đoạn trước (←)" title="Đoạn trước (←)">
               <SkipBack className="size-5" />
+            </Button>
+            <Button
+              tone="secondary"
+              className="!size-12 !p-0 rounded-full"
+              onClick={() => jump(-1)}
+              disabled={!speech}
+              aria-label="Đọc lại câu trước (Shift + ←)"
+              title="Đọc lại câu trước (Shift + ←)"
+            >
+              <Rewind className="size-5" />
             </Button>
             <button
               type="button"
-              onClick={() => (busy ? stop() : play(dialogue, 0, prefs.passes ? 1 : 0))}
+              onClick={() => (busy ? stop() : resume())}
               disabled={!speech}
-              aria-label={busy ? "Dừng (Space)" : "Phát hội thoại (Space)"}
+              aria-label={busy ? "Tạm dừng (Space)" : position >= 0 ? "Phát tiếp (Space)" : "Phát hội thoại (Space)"}
+              title={busy ? "Tạm dừng" : position >= 0 ? `Phát tiếp từ câu ${position + 1}` : "Phát từ đầu"}
               className={cx(
                 "grid size-16 place-items-center rounded-full bg-brand text-white shadow-card transition hover:scale-105 active:scale-95 cursor-pointer disabled:opacity-40",
                 busy && "animate-pulse",
@@ -287,9 +324,33 @@ const ListenView: React.FC<Props> = ({ dialogues, focusId, onPractice }) => {
             >
               {busy ? <Pause className="size-7" /> : <Play className="ml-1 size-7" />}
             </button>
-            <Button tone="ghost" className="!size-11 !p-0 rounded-full" onClick={() => select(index + 1)} aria-label="Đoạn sau (→)">
+            <Button
+              tone="secondary"
+              className="!size-12 !p-0 rounded-full"
+              onClick={() => jump(1)}
+              disabled={!speech}
+              aria-label="Đọc câu tiếp theo (Shift + →)"
+              title="Đọc câu tiếp theo (Shift + →)"
+            >
+              <FastForward className="size-5" />
+            </Button>
+            <Button tone="ghost" className="!size-10 !p-0 rounded-full" onClick={() => select(index + 1)} aria-label="Đoạn sau (→)" title="Đoạn sau (→)">
               <SkipForward className="size-5" />
             </Button>
+          </div>
+          <div className="flex items-center justify-center gap-2 px-4 pb-4 pt-2 text-xs text-muted">
+            <span className="tabular-nums">
+              {active >= 0
+                ? `Đang đọc câu ${active + 1}/${dialogue.lines.length}`
+                : position >= 0
+                  ? `Tạm dừng ở câu ${position + 1}/${dialogue.lines.length}`
+                  : `${dialogue.lines.length} câu`}
+            </span>
+            {!busy && position >= 0 && (
+              <button type="button" onClick={() => setPosition(-1)} className="font-medium text-brand cursor-pointer hover:underline">
+                Về đầu
+              </button>
+            )}
           </div>
           {pass > 0 && <p className="-mt-2 pb-3 text-center text-sm font-semibold text-brand animate-fade-in">{PASS_LABEL[pass]}</p>}
 
@@ -361,7 +422,13 @@ const ListenView: React.FC<Props> = ({ dialogues, focusId, onPractice }) => {
                     </p>
                   </div>
                 )}
-                <div className={cx("group flex gap-2.5 rounded-2xl p-2 transition-colors", right && "flex-row-reverse", active === i && "bg-brand-soft")}>
+                <div
+                  className={cx(
+                    "group flex gap-2.5 rounded-2xl p-2 transition-colors",
+                    right && "flex-row-reverse",
+                    active === i ? "bg-brand-soft" : !busy && position === i && "ring-2 ring-brand/40",
+                  )}
+                >
                   <Avatar who={line.who} name={name} />
                   <div className={cx("min-w-0 max-w-[85%]", right && "text-right")}>
                     <p className="mb-0.5 font-jp text-xs text-muted">{name}</p>
@@ -427,7 +494,7 @@ const ListenView: React.FC<Props> = ({ dialogues, focusId, onPractice }) => {
         </Panel>
         {!speech && <p className="text-center text-sm text-muted">Trình duyệt này không đọc được tiếng Nhật, bạn vẫn đọc được hội thoại và nghĩa.</p>}
         <p className="hidden text-center text-xs text-muted sm:block">
-          Space phát / dừng · ← → đổi đoạn · bấm vào một câu để nghe từ câu đó · <Repeat1 className="inline size-3" /> lặp một câu.
+          Space phát / tạm dừng · Shift + ← → câu trước / sau · ← → đổi đoạn · bấm vào một câu để nghe từ câu đó · <Repeat1 className="inline size-3" /> lặp một câu.
         </p>
         {convo && <ConvoDetails convo={convo} furigana={prefs.furigana} onPractice={onPractice ? () => onPractice(convo.id) : undefined} />}
       </div>
