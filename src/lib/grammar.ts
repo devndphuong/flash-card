@@ -1,6 +1,8 @@
 import { DEFAULT_CAST, GRAMMAR_LESSONS, type Dialogue, type DialogueLine, type GrammarLesson, type GrammarPoint } from "@/data/grammar";
 import { isRecord, readJSON, writeJSON } from "./storage";
 import { isDay } from "./srs";
+import { rubyToKana, stripRuby } from "./convo/ruby";
+import { pointExamples } from "./convo/engine";
 
 export interface Segment {
   text: string;
@@ -22,8 +24,16 @@ export function parseMarked(source: string): Segment[] {
   return segments;
 }
 
-/** The sentence without markers, for display and speech. */
-export const plainText = (source: string): string => parseMarked(source).map((s) => s.text).join("");
+const unmarked = (source: string): string => parseMarked(source).map((s) => s.text).join("");
+
+/** The sentence as it is written: without grammar markers or furigana. */
+export const plainText = (source: string): string => stripRuby(unmarked(source));
+
+/**
+ * What the speech engine should read: words with furigana are replaced by
+ * their reading, so kanji such as 何 (なに / なん) are never misread.
+ */
+export const sayText = (source: string): string => rubyToKana(unmarked(source));
 
 /** Progress id of a grammar point, kept in the shared study progress. */
 export const grammarProgressId = (point: Pick<GrammarPoint, "id">): string => `grammar:${point.id}`;
@@ -163,7 +173,8 @@ const CLOSERS: [DialogueLine, DialogueLine][] = [
 ];
 
 export const MIX_PREFIX = "mix-";
-export const isMixedDialogue = (id: string) => id.startsWith(MIX_PREFIX);
+/** Made by the app (not a lesson dialogue): not counted as a lesson listened to. */
+export const isMixedDialogue = (id: string) => id.startsWith(MIX_PREFIX) || id.startsWith("gen-");
 
 /**
  * A new conversation between the same two people, built only from the chosen
@@ -217,7 +228,7 @@ export function mixDialogue(lessons: number[], seed: number, maxExchanges = 6): 
 }
 
 export function estimateSpeechMs(text: string, rate = 1): number {
-  const chars = [...plainText(text).replace(/[、。！？「」…・\s]/g, "")].length;
+  const chars = [...sayText(text).replace(/[、。！？「」…・\s]/g, "")].length;
   // About 7 morae per second at normal rate; kanji usually stand for two.
   const kanji = [...text].filter((c) => /[一-鿿]/.test(c)).length;
   const morae = chars + kanji;
@@ -246,12 +257,20 @@ interface Candidate {
   vi: string;
 }
 
-function candidates(lessons: number[]): Candidate[] {
+function candidates(lessons: number[], generatedSeed?: number): Candidate[] {
   const out: Candidate[] = [];
   for (const n of lessons) {
     const l = lessonOf(n);
     if (!l) continue;
-    for (const p of l.points) out.push({ id: `${p.id}-ex`, lesson: n, ja: p.example.ja, vi: p.example.vi });
+    for (const p of l.points) {
+      out.push({ id: `${p.id}-ex`, lesson: n, ja: p.example.ja, vi: p.example.vi });
+      // New sentences made for the point, so the test is not always the same.
+      if (generatedSeed !== undefined && n <= 25) {
+        pointExamples(p.id, generatedSeed + n * 31, 2).forEach((ex, k) =>
+          ex.lines.forEach((line, i) => out.push({ id: `${p.id}-gen${k}-${i}`, lesson: n, ja: line.ja, vi: line.vi })),
+        );
+      }
+    }
     for (const d of l.dialogues) d.lines.forEach((line, i) => out.push({ id: `${d.id}-${i}`, lesson: n, ja: line.ja, vi: line.vi }));
   }
   // A blank needs exactly one marked part that is not too long.
@@ -276,7 +295,7 @@ function shuffled<T>(items: T[], random: () => number): T[] {
  * (fewer only when the pool is tiny).
  */
 export function buildGrammarQuiz(lessons: number[], count: number, random: () => number = Math.random): GrammarQuestion[] {
-  const pool = candidates(lessons);
+  const pool = candidates(lessons, Math.floor(random() * 1e9));
   const levelPool = new Map<number, string[]>();
   for (const level of [5, 4] as const) {
     const texts = candidates(GRAMMAR_LEVEL_LESSONS[level]).map((c) => parseMarked(c.ja).find((s) => s.mark)!.text);
@@ -287,7 +306,7 @@ export function buildGrammarQuiz(lessons: number[], count: number, random: () =>
     .map((c) => {
       const segs = parseMarked(c.ja);
       const i = segs.findIndex((s) => s.mark);
-      const answer = segs[i].text;
+      const answer = stripRuby(segs[i].text);
       const level = c.lesson <= 25 ? 5 : 4;
       const others = shuffled(
         (levelPool.get(level) ?? []).filter((t) => t !== answer),
@@ -296,8 +315,8 @@ export function buildGrammarQuiz(lessons: number[], count: number, random: () =>
       return {
         id: c.id,
         lesson: c.lesson,
-        before: segs.slice(0, i).map((s) => s.text).join(""),
-        after: segs.slice(i + 1).map((s) => s.text).join(""),
+        before: stripRuby(segs.slice(0, i).map((s) => s.text).join("")),
+        after: stripRuby(segs.slice(i + 1).map((s) => s.text).join("")),
         vi: c.vi,
         answer,
         options: shuffled([answer, ...others], random),

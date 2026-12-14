@@ -349,3 +349,14 @@ mark.grammar-mark.postcard-mark {
 .shadow-countdown {
   animation: shadow-countdown linear both;
 }
+
+/* Printing the grammar summary (rendered straight into <body>): only the summary is printed. */
+@media print {
+  body.printing-summary > *:not(.print-summary) {
+    display: none !important;
+  }
+  body.printing-summary .print-summary {
+    position: static !important;
+    overflow: visible !important;
+  }
+}

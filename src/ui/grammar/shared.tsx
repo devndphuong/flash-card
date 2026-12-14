@@ -1,7 +1,9 @@
 "use client";
 import React from "react";
-import type { Dialogue, Speaker } from "@/data/grammar";
-import { parseMarked, plainText } from "@/lib/grammar";
+import type { Dialogue, DialogueLine, Speaker } from "@/data/grammar";
+import type { Convo, ConvoLine } from "@/lib/convo/types";
+import { parseMarked, sayText } from "@/lib/grammar";
+import { parseRuby } from "@/lib/convo/ruby";
 import type { SpokenLine } from "@/lib/speech";
 import { cx } from "../common/ui";
 
@@ -13,19 +15,40 @@ export const SPEEDS = [
 export type Speed = (typeof SPEEDS)[number]["value"];
 export const isSpeed = (v: unknown): v is Speed => SPEEDS.some((s) => s.value === v);
 
-export const spoken = (d: Dialogue, from = 0): SpokenLine[] =>
-  d.lines.map((l, i) => ({ text: i < from ? "" : plainText(l.ja), who: l.who }));
+/** A generated conversation carries its scenes and words. */
+export const isConvo = (d: Dialogue): d is Convo => "scenes" in d && Array.isArray((d as Convo).scenes);
+/** Who says a line: generated conversations name the speaker of each line. */
+export const speakerName = (d: Dialogue, line: DialogueLine): string => (line as Partial<ConvoLine>).name || (line.who === "A" ? d.cast[0] : d.cast[1]);
 
-/** A sentence with its grammar part highlighted. */
-export const MarkedText: React.FC<{ source: string; markClassName?: string }> = ({ source, markClassName }) => (
+export const spoken = (d: Dialogue, from = 0): SpokenLine[] =>
+  d.lines.map((l, i) => ({ text: i < from ? "" : sayText(l.ja), who: l.who }));
+
+/** Text written with furigana markup; readings are shown above the kanji when `furigana` is on. */
+export const RubyText: React.FC<{ source: string; furigana?: boolean }> = ({ source, furigana = false }) => (
+  <>
+    {parseRuby(source).map((p, i) =>
+      p.ruby && furigana ? (
+        <ruby key={i}>
+          {p.text}
+          <rt className="text-[0.55em] font-normal opacity-75">{p.ruby}</rt>
+        </ruby>
+      ) : (
+        <React.Fragment key={i}>{p.text}</React.Fragment>
+      ),
+    )}
+  </>
+);
+
+/** A sentence with its grammar part highlighted (and furigana when asked). */
+export const MarkedText: React.FC<{ source: string; markClassName?: string; furigana?: boolean }> = ({ source, markClassName, furigana }) => (
   <>
     {parseMarked(source).map((s, i) =>
       s.mark ? (
         <mark key={i} className={cx("grammar-mark", markClassName)}>
-          {s.text}
+          <RubyText source={s.text} furigana={furigana} />
         </mark>
       ) : (
-        <React.Fragment key={i}>{s.text}</React.Fragment>
+        <RubyText key={i} source={s.text} furigana={furigana} />
       ),
     )}
   </>
